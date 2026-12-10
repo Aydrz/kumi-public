@@ -1,0 +1,24 @@
+node_modules
+dist
+coverage
+.vite
+.vercel
+*.tsbuildinfo
+supabase/.temp/
+
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Local AI agent rules & workspace configs
+.agents/
+.claude/
+.cursor/
+.windsurf/
+.cursorrules
+.windsurfrules
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+task.md

@@ -1,0 +1,34 @@
+name: Keep Supabase Awake
+
+on:
+  schedule:
+    # Ping Supabase setiap 3 hari pukul 02:00 UTC supaya Free tier tidak pause
+    - cron: '0 2 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Auth health endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Info: SUPABASE_URL atau SUPABASE_ANON_KEY belum diisi di GitHub Secrets. Skip karena pg_cron Supabase sudah aktif."
+            exit 0
+          fi
+
+          status=$(curl -sS -o /tmp/ping_resp.txt -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/auth/v1/health")
+
+          echo "HTTP Status: $status"
+          cat /tmp/ping_resp.txt
+          echo ""
+
+          if [ "$status" -ne 200 ]; then
+            echo "Ping gagal! Cek dashboard Supabase apakah project sedang pause."
+            exit 1
+          fi
