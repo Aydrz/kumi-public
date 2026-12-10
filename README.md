@@ -2,7 +2,7 @@
 
 <h1>KuMi (Kuliah Kami)</h1>
 
-<p><strong>Aplikasi web dan PWA pencatat tugas serta jadwal kuliah bersama dengan status selesai per akun.</strong></p>
+<p><strong>A shared university task and weekly class schedule web app (PWA) with per-account task completion.</strong></p>
 
 <p>
   <img src="https://img.shields.io/badge/React-19-18181B?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
@@ -18,115 +18,115 @@
 
 ---
 
-**KuMi (Kuliah Kami)** adalah aplikasi web responsif dan Progressive Web App (PWA) untuk mengelola daftar tugas, jadwal kuliah mingguan, kalender akademik, serta arsip semester secara bersama dalam satu ruang kerja.
+**KuMi (Kuliah Kami)** is a responsive web app and Progressive Web App (PWA) for tracking shared university assignments, weekly class schedules, academic calendars, and semester archives in a single workspace. The in-app interface is written in Bahasa Indonesia.
 
-Seluruh mata kuliah, jadwal, dan daftar tugas dibagikan ke semua akun dalam proyek yang sama, sementara **status selesai setiap tugas dicatat terpisah per akun**. Saat satu anggota mencentang tugas sebagai selesai, anggota lain tetap melihat tugas tersebut sebagai belum selesai sampai menyelesaikannya sendiri.
+Semesters, courses, class schedules, and assignments are shared across all members in the same workspace, while **task completion is tracked independently per account**. When one member checks off an assignment, other members still see it as unfinished until they mark it done themselves.
 
-Edisi publik ini tidak memuat database pribadi, data kampus, nama pengguna bawaan, password default, maupun PIN bawaan. Kamu bisa langsung mencobanya di browser dengan akun lokal buatan sendiri atau menghubungkannya ke proyek Supabase milikmu sendiri.
+This public release contains no private database credentials, campus data, preconfigured accounts, default passwords, or default PINs. You can try it immediately in the browser using your own local accounts or connect it to your own Supabase project.
 
 ---
 
-## Mode Operasi
+## Operating Modes
 
-KuMi menggunakan pola *Dual Adapter Seam* (`src/data/supabaseAdapter.ts` dan `src/data/localDemoAdapter.ts`):
+KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data/localDemoAdapter.ts`):
 
-| Mode | Kondisi Aktif | Penyimpanan Data | Akun & Autentikasi |
+| Mode | Trigger | Data Storage | Authentication |
 | :--- | :--- | :--- | :--- |
-| **Mode Demo Lokal** | `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` kosong | `localStorage` browser lokal | Pengguna membuat akun lokal sendiri di layar login (password min. 10 karakter, di-hash `PBKDF2-SHA256`). Tidak ada password bawaan. |
-| **Mode Cloud (Supabase)** | `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` terisi di `.env.local` atau env host | PostgreSQL Supabase + Row Level Security (RLS) | Login memakai Supabase Auth dengan akun yang kamu buat di proyek Supabase milikmu sendiri. |
+| **Local Demo Mode** | `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are empty | Browser `localStorage` | Users create their own local accounts on the login screen (min. 10-character password hashed with `PBKDF2-SHA256`). No default password exists. |
+| **Cloud Mode (Supabase)** | `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured | Supabase PostgreSQL with Row Level Security (RLS) | Users sign in via Supabase Auth using accounts created in your own Supabase project. |
 
 ---
 
-## Fitur Utama
+## Core Features
 
-### 1. Ruang Kerja Bersama, Selesai Per Akun
-- Daftar semester, mata kuliah, jadwal kuliah, subtugas, dan detail tugas dikelola bersama.
-- Tabel `public.tugas_selesai` memisahkan status selesai untuk masing-masing akun, lengkap dengan informasi anggota yang sudah menyelesaikan tugas pada halaman detail.
-- Pengingat Web Push otomatis berhenti hanya untuk akun yang sudah menandai tugas selesai.
+### 1. Shared Workspace, Per-Account Completion
+- Semesters, courses, schedules, subtasks, and task details are shared across all accounts.
+- The `public.tugas_selesai` table isolates completion state per user, and the task detail sheet displays who has already finished each task.
+- Scheduled Web Push reminders stop only for accounts that have completed the task.
 
-### 2. Beranda & Daftar Tugas Cepat
-- Kartu tanggal split kaca buram (`FrostedDateCard`) dengan jam langsung sesuai zona waktu terkonfigurasi (`VITE_TIMEZONE`), ringkasan tugas belum selesai, dan penanda tugas terlambat.
-- Tambah cepat tugas dengan tombol `Enter`, pengelompokan otomatis (`Terlambat`, `Hari ini`, `Besok`, `Minggu ini`, `Nanti`, `Selesai`), filter mata kuliah & jenis tugas, pencarian judul/catatan, serta pengurutan berdasarkan deadline terdekat atau terbaru.
-- Gestur geser kanan untuk menandai selesai (dilengkapi tombol `Urungkan`) dan geser kiri untuk memindahkan tugas ke tong sampah 30 hari.
+### 2. Dashboard and Fast Task Management
+- Split frosted-glass date card (`FrostedDateCard`) with a live clock in the configured IANA timezone (`VITE_TIMEZONE`), unfinished task summary, and overdue counter.
+- Quick task creation via `Enter`, automatic deadline grouping (`Terlambat`, `Hari ini`, `Besok`, `Minggu ini`, `Nanti`, `Selesai`), course and task-type filters, title/note search, and sorting by nearest deadline or newest.
+- Swipe right to toggle completion (with an Undo toast action) and swipe left to move tasks to the 30-day trash.
 
-### 3. Jadwal Kuliah Mingguan & Kalender
-- Halaman **Jadwal** menampilkan kartu **Jadwal kuliah terdekat** (otomatis menghitung sesi berikutnya berdasarkan hari dan jam saat ini) serta daftar jadwal mingguan dari `Senin` sampai `Minggu`.
-- Halaman **Kalender** mendukung tampilan **Bulan** dan **Minggu** dengan titik warna mata kuliah untuk setiap deadline tugas dan jadwal kelas rutin pada rentang semester aktif.
+### 3. Weekly Schedule and Academic Calendar
+- **Schedule view:** Displays upcoming class sessions calculated from the current day and time, followed by a weekly breakdown from Monday through Sunday for the active semester.
+- **Calendar view:** Supports Month and Week layouts with course-colored indicators for assignment deadlines and recurring class sessions within the active semester date range.
 
-### 4. Manajemen Semester & Mata Kuliah
-- Mendukung banyak semester (satu semester aktif, semester lama otomatis diarsipkan).
-- Pengaturan kode/kelas, nama dosen, 8 pilihan warna label dengan kontras WCAG AA (mode terang & gelap), serta jadwal multi-sesi per mata kuliah.
+### 4. Semesters and Courses
+- Manage multiple semesters with one active semester and archived previous terms.
+- Full CRUD for courses (name, class code, lecturer, 8 WCAG AA color tokens for light and dark themes) and multi-session weekly schedules.
 
-### 5. Keamanan Perangkat Tanpa Kredensial Bawaan
-- Password akun minimal 10 karakter.
-- Kunci PIN 6 digit lokal per perangkat memakai `PBKDF2-SHA256` (100.000 iterasi + salt acak 16 byte). Tidak ada PIN bawaan: pengguna langsung membuat PIN sendiri saat pertama kali masuk.
-- Validasi otomatis menolak PIN lemah, angka berulang (`111111`), pola berulang (`454545`), dan angka berurutan (`123456`, `654321`).
-- Salah memasukkan PIN 5 kali menghapus sesi perangkat, dan layar mengunci otomatis setelah 5 menit di latar belakang.
+### 5. Device Security with Zero Default Credentials
+- Account passwords require at least 10 characters.
+- Per-device 6-digit PIN lock encrypted locally with `PBKDF2-SHA256` (100,000 iterations and a random 16-byte salt). There is no initial or default PIN: new users set their own PIN right after signing in.
+- Built-in validation rejects weak PINs, repeated digits (`111111`), repeating patterns (`454545`), and sequential runs (`123456`, `654321`).
+- Five consecutive wrong PIN attempts clear the local session, and the screen locks automatically after 5 minutes in the background.
 
-### 6. Cadangan JSON, Soft Delete 30 Hari & Web Push PWA
-- **Simpan & Pulihkan Cadangan JSON:** Validasi skema ketat (`src/core/backupSchema.ts`) dan pengunduhan cadangan pengaman otomatis sebelum data ditimpa.
-- **Baru Dihapus (30 Hari):** Tugas yang dihapus disimpan sementara selama 30 hari sebelum dibersihkan permanen.
-- **PWA & Web Push:** Mendukung pemasangan ke layar utama ponsel/desktop dan pengingat terjadwal (H-3, H-1, 30 menit sebelum kuliah, serta ringkasan pagi) lewat Supabase Edge Function + `pg_cron`.
+### 6. JSON Backup, 30-Day Soft Delete, and Web Push PWA
+- **JSON Backup and Restore:** Strict schema validation (`src/core/backupSchema.ts`) with an automatic safety backup download before overwriting existing data.
+- **Recently Deleted (30 Days):** Deleted tasks stay recoverable for 30 days before permanent cleanup.
+- **PWA and Web Push:** Installable to mobile and desktop home screens with scheduled notifications (3 days before, 1 day before, 30 minutes before class, and daily morning summary) powered by a Supabase Edge Function and `pg_cron`.
 
 ---
 
-## Teknologi
+## Tech Stack
 
-| Lapisan | Teknologi |
+| Layer | Technologies |
 | :--- | :--- |
 | Frontend | React 19, TypeScript 5.7, Vite 6 |
-| Styling & Motion | Tailwind CSS v4, Framer Motion 12, `@fontsource/montserrat`, `@fontsource/poppins` |
-| PWA & Service Worker | `vite-plugin-pwa`, Workbox (`injectManifest`) |
-| Backend Cloud (Opsional) | Supabase (PostgreSQL, Auth, RLS, Vault, `pg_cron`, Edge Functions Deno) |
-| Pengujian | Vitest 3, Testing Library React, jsdom |
+| Styling and Motion | Tailwind CSS v4, Framer Motion 12, `@fontsource/montserrat`, `@fontsource/poppins` |
+| PWA and Service Worker | `vite-plugin-pwa`, Workbox (`injectManifest`) |
+| Cloud Backend (Optional) | Supabase (PostgreSQL, Auth, RLS, Vault, `pg_cron`, Deno Edge Functions) |
+| Testing | Vitest 3, React Testing Library, jsdom |
 
 ---
 
-## Struktur Proyek
+## Project Structure
 
 ```text
 .
-├── .env.example                                  # Templat variabel lingkungan (tanpa rahasia)
-├── .github/workflows/keep-alive.yml              # Keep-alive opsional Supabase Free tier
-├── LICENSE                                       # Lisensi MIT
-├── DESIGN.md                                     # Sistem desain, tipografi, dan token warna
-├── PRODUCT.md                                    # Ringkasan fitur dan spesifikasi produk
-├── index.html                                    # Entry HTML & inisialisasi tema
-├── public/icons/                                 # Ikon aplikasi & PWA
+├── .env.example                                  # Environment template (no secrets)
+├── .github/workflows/keep-alive.yml              # Optional Supabase Free-tier keep-alive workflow
+├── LICENSE                                       # MIT License
+├── DESIGN.md                                     # Visual tokens, typography, and layout specs
+├── PRODUCT.md                                    # Product scope and behavior specification
+├── index.html                                    # HTML entry and early theme bootstrap
+├── public/icons/                                 # App and PWA icons
 ├── src/
-│   ├── App.tsx                                   # Router utama & tata letak aplikasi
-│   ├── components/                               # Komponen UI (AppShell, FrostedDateCard, TaskCard, dll.)
-│   ├── context/AppContext.tsx                    # State global, sesi, PIN gate, dan operasi data
+│   ├── App.tsx                                   # Main router and workspace layout
+│   ├── components/                               # Reusable UI components
+│   ├── context/AppContext.tsx                    # App state, auth session, PIN gate, and CRUD actions
 │   ├── core/
-│   │   ├── appDate.ts                            # Konversi zona waktu IANA & kalkulasi jadwal mingguan
-│   │   ├── backupSchema.ts                       # Validasi ekspor/impor cadangan JSON v1
-│   │   ├── courseColors.ts                       # 8 palet warna mata kuliah WCAG AA
-│   │   ├── motion.ts                             # Konfigurasi animasi pegas
-│   │   └── pinSecurity.ts                        # Validasi PIN, PBKDF2-SHA256, lockout & auto-lock
+│   │   ├── appDate.ts                            # IANA timezone conversion and weekly schedule logic
+│   │   ├── backupSchema.ts                       # Backup JSON v1 creation and validation
+│   │   ├── courseColors.ts                       # 8 WCAG AA course color tokens
+│   │   ├── motion.ts                             # Spring animation presets
+│   │   └── pinSecurity.ts                        # PIN validation, PBKDF2-SHA256, lockout, auto-lock
 │   ├── data/
-│   │   ├── localDemoAdapter.ts                   # Adapter browser lokal (akun buatan pengguna)
-│   │   ├── pushClient.ts                         # Registrasi Web Push & Service Worker
-│   │   ├── repository.ts                         # Kontrak repositori & pemetaan email internal
-│   │   └── supabaseAdapter.ts                    # Adapter Supabase PostgreSQL + Auth
-│   ├── pages/                                    # Beranda, Tugas, Jadwal, Kalender, Kuliah, Pengaturan, Login, PIN
-│   ├── styles/                                   # Token warna tema terang/gelap & gaya global
-│   ├── sw.ts                                     # Service Worker precaching & handler push
-│   └── types/domain.ts                           # Definisi tipe domain TypeScript
+│   │   ├── localDemoAdapter.ts                   # Browser-local adapter with user-created accounts
+│   │   ├── pushClient.ts                         # Browser Web Push subscription helpers
+│   │   ├── repository.ts                         # Repository interface and username email mapping
+│   │   └── supabaseAdapter.ts                    # Supabase PostgreSQL and Auth adapter
+│   ├── pages/                                    # Dashboard, Tasks, Schedule, Calendar, Courses, Settings, Login, PIN
+│   ├── styles/                                   # Light/dark theme CSS tokens and base styles
+│   ├── sw.ts                                     # Service worker precaching and push event handlers
+│   └── types/domain.ts                           # Domain TypeScript types
 ├── supabase/
 │   ├── migrations/
-│   │   ├── 202611190001_init_kumi_schema.sql     # Skema tabel inti + RLS + trigger
-│   │   ├── 202611190002_pg_cron_reminders.sql    # Penjadwalan pg_cron + Vault + pembersihan 30 hari
-│   │   └── 202611210001_per_user_task_completion.sql # Tabel & RLS status selesai per akun
-│   ├── functions/send-reminders/index.ts         # Edge Function Web Push terjadwal
-│   └── seed_example.sql                          # Templat SQL pengisian profil & contoh semester
-└── tests/                                        # 5 suite pengujian unit & integrasi UI
+│   │   ├── 202611190001_init_kumi_schema.sql     # Core tables, RLS policies, and triggers
+│   │   ├── 202611190002_pg_cron_reminders.sql    # pg_cron + Vault schedule and 30-day cleanup
+│   │   └── 202611210001_per_user_task_completion.sql # Per-account completion table and RLS
+│   ├── functions/send-reminders/index.ts         # Scheduled Web Push Edge Function
+│   └── seed_example.sql                          # Placeholder SQL template for profiles and sample courses
+└── tests/                                        # 5 unit and UI integration test suites
 ```
 
 ---
 
-## Menjalankan Lokal (Mode Demo Lokal)
+## Local Quick Start (Local Demo Mode)
 
-Prasyarat: **Node.js 20+** dan **npm**.
+Prerequisites: **Node.js 20+** and **npm**.
 
 ```bash
 git clone https://github.com/Aydrz/kumi-public.git
@@ -135,109 +135,109 @@ npm install
 npm run dev
 ```
 
-Buka URL lokal yang ditampilkan Vite (biasanya `http://localhost:5173`).
+Open the local URL printed by Vite (typically `http://localhost:5173`).
 
-1. Karena `.env.local` belum dibuat, aplikasi otomatis berjalan di **Mode Demo Lokal**.
-2. Di layar pertama, buat akun lokal pertamamu (nama tampil, username, dan password minimal 10 karakter).
-3. Setelah akun dibuat, atur PIN 6 digit pribadimu untuk perangkat tersebut.
-4. Untuk menguji fitur **selesai per akun**, klik **Pengaturan -> Keluar**, pilih tab **Buat Akun**, buat akun lokal kedua, lalu bandingkan status selesai pada tugas yang sama.
+1. Without `.env.local`, KuMi starts automatically in **Local Demo Mode**.
+2. Create your first local account on the welcome screen (display name, username, and a password of at least 10 characters).
+3. Choose your personal 6-digit device PIN.
+4. To test **per-account task completion**, go to Settings -> Sign Out, switch to the Create Account tab, register a second local account, and toggle completion on the same task.
 
 ---
 
-## Konfigurasi Variabel Lingkungan
+## Environment Variables
 
-Salin `.env.example` menjadi `.env.local` saat ingin menghubungkan KuMi ke proyek Supabase milikmu sendiri:
+Copy `.env.example` to `.env.local` to connect KuMi to your own Supabase project:
 
 ```bash
 cp .env.example .env.local
 ```
 
-| Variabel | Wajib | Default | Fungsi |
+| Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `VITE_SUPABASE_URL` | Mode Cloud | *(kosong)* | URL proyek Supabase (`https://<project-ref>.supabase.co`). |
-| `VITE_SUPABASE_ANON_KEY` | Mode Cloud | *(kosong)* | Anon/Publishable Key proyek Supabase milikmu. |
-| `VITE_VAPID_PUBLIC_KEY` | Opsional | *(kosong)* | Kunci publik VAPID untuk mengaktifkan notifikasi Web Push. |
-| `VITE_TIMEZONE` | Opsional | `Asia/Jakarta` | Zona waktu IANA (`Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, dll.). |
-| `VITE_TIMEZONE_LABEL` | Opsional | *(otomatis)* | Label singkat zona waktu (otomatis `WIB`/`WITA`/`WIT` untuk zona Indonesia). |
-| `VITE_AUTH_EMAIL_DOMAIN` | Opsional | `kumi.local` | Domain email internal jika login memakai username tanpa `@`. |
+| `VITE_SUPABASE_URL` | Cloud Mode | *(empty)* | Your Supabase project URL (`https://<project-ref>.supabase.co`). |
+| `VITE_SUPABASE_ANON_KEY` | Cloud Mode | *(empty)* | Your Supabase Anon or Publishable API key. |
+| `VITE_VAPID_PUBLIC_KEY` | Optional | *(empty)* | Public VAPID key for Web Push notifications. |
+| `VITE_TIMEZONE` | Optional | `Asia/Jakarta` | IANA timezone (`Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, etc.). |
+| `VITE_TIMEZONE_LABEL` | Optional | *(auto)* | Short timezone label (auto-resolved for `WIB`/`WITA`/`WIT` and standard IANA zones). |
+| `VITE_AUTH_EMAIL_DOMAIN` | Optional | `kumi.local` | Internal email domain used when signing in with a bare username (without `@`). |
 
 ---
 
-## Setup Produksi Mandiri (Supabase)
+## Self-Hosted Production Setup (Supabase)
 
-### 1. Buat Proyek & Jalankan Migrasi SQL
-1. Buat proyek baru di [Supabase](https://supabase.com/).
-2. Buka **SQL Editor** dan jalankan ketiga file migrasi berikut secara berurutan:
+### 1. Create a Project and Run SQL Migrations
+1. Create a new project on [Supabase](https://supabase.com/).
+2. Open the **SQL Editor** and run all three migration files in order:
    - `supabase/migrations/202611190001_init_kumi_schema.sql`
    - `supabase/migrations/202611190002_pg_cron_reminders.sql`
    - `supabase/migrations/202611210001_per_user_task_completion.sql`
 
-### 2. Buat Akun Pengguna & Isi Profil
-1. Di **Authentication -> Providers -> Email**, nonaktifkan *Confirm email* atau centang **Auto Confirm User** saat membuat akun manual. (Disarankan mematikan pendaftaran publik jika ruang kerja bersifat privat.)
-2. Di **Authentication -> Users -> Add user**, buat akun anggota dengan password kuat minimal 10 karakter.
-   - Jika ingin login menggunakan username singkat (misal `rina`), gunakan format email `<username>@<VITE_AUTH_EMAIL_DOMAIN>` (default: `rina@kumi.local`). Kamu juga bisa langsung memakai alamat email biasa.
-3. Buka `supabase/seed_example.sql`, ganti seluruh placeholder `<...>` dengan email, username, dan nama tampil milikmu, lalu jalankan di **SQL Editor**.
+### 2. Create User Accounts and Profiles
+1. Under **Authentication -> Providers -> Email**, disable public sign-up if your workspace is private, or check **Auto Confirm User** when creating users manually.
+2. Under **Authentication -> Users -> Add user**, create member accounts with strong passwords (at least 10 characters).
+   - To allow short username sign-in (such as `rina`), create the user with `<username>@<VITE_AUTH_EMAIL_DOMAIN>` (default: `rina@kumi.local`). Standard email addresses also work directly.
+3. Open `supabase/seed_example.sql`, replace all `<...>` placeholders with your own account details, and run it in the **SQL Editor**.
 
-### 3. Web Push & Edge Function (Opsional)
-1. Buat pasangan kunci VAPID sendiri secara lokal:
+### 3. Web Push and Edge Function (Optional)
+1. Generate your own VAPID key pair locally:
    ```bash
    npx web-push generate-vapid-keys
    ```
-2. Simpan `Public Key` ke `VITE_VAPID_PUBLIC_KEY` di `.env.local` dan pengaturan environment host.
-3. Deploy Edge Function `send-reminders` ke proyek Supabase milikmu dan atur secret berikut (melalui `supabase secrets set` atau Supabase Vault):
-   - `KUMI_CRON_SECRET`: token acak panjang untuk mengamankan endpoint cron.
-   - `VAPID_PUBLIC_KEY`: kunci publik VAPID.
-   - `VAPID_PRIVATE_KEY`: kunci privat VAPID.
-   - `VAPID_SUBJECT`: alamat kontak VAPID (contoh: `mailto:admin@domainmu.com`).
-   - `APP_TIMEZONE` *(opsional)*: zona waktu IANA Edge Function (default `Asia/Jakarta`).
-4. Simpan URL proyek dan token cron ke Supabase Vault agar `pg_cron` bisa memanggil Edge Function setiap 15 menit:
+2. Set the generated `Public Key` as `VITE_VAPID_PUBLIC_KEY` in `.env.local` and your hosting provider.
+3. Deploy the `send-reminders` Edge Function to your Supabase project and configure these secrets (via `supabase secrets set` or Supabase Vault):
+   - `KUMI_CRON_SECRET`: random token used to authenticate cron invocations.
+   - `VAPID_PUBLIC_KEY`: your public VAPID key.
+   - `VAPID_PRIVATE_KEY`: your private VAPID key.
+   - `VAPID_SUBJECT`: contact URI for Web Push (for example, `mailto:admin@example.com`).
+   - `APP_TIMEZONE` *(optional)*: IANA timezone used by the Edge Function (default `Asia/Jakarta`).
+4. Store your project URL and cron secret in Supabase Vault so `pg_cron` can invoke the Edge Function every 15 minutes:
    ```sql
    select vault.create_secret('https://<PROJECT_REF>.supabase.co', 'kumi_project_url');
-   select vault.create_secret('<TOKEN_ACAK_CRON>', 'kumi_cron_secret');
+   select vault.create_secret('<RANDOM_CRON_SECRET>', 'kumi_cron_secret');
    ```
 
 ---
 
-## Deploy ke Vercel & Keep-Alive
+## Deploying to Vercel and Keep-Alive
 
-### Deploy Vercel
-1. Hubungkan repositori ini ke [Vercel](https://vercel.com/) dengan framework preset **Vite** (konfigurasi rewrite SPA dan header cache sudah tersedia di `vercel.json`).
-2. Tambahkan variabel lingkungan (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`, `VITE_TIMEZONE`) pada pengaturan proyek Vercel.
-3. Deploy produksi.
+### Vercel Deployment
+1. Import this repository into [Vercel](https://vercel.com/) with the **Vite** framework preset (`vercel.json` already configures SPA rewrites and Service Worker cache headers).
+2. Add your environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY`, `VITE_TIMEZONE`) in the Vercel project settings.
+3. Deploy to production.
 
-### Keep-Alive Supabase Free Tier (Opsional)
-Workflow `.github/workflows/keep-alive.yml` melakukan ping ringan ke endpoint health Supabase setiap 3 hari sekali agar proyek Free tier tidak jeda otomatis. Tambahkan dua *Repository Secrets* di GitHub jika ingin mengaktifkannya:
+### Supabase Free-Tier Keep-Alive (Optional)
+The workflow in `.github/workflows/keep-alive.yml` pings your Supabase Auth health endpoint every 3 days to prevent Free-tier auto-pausing. Add two GitHub **Repository Secrets** to enable it:
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
 
 ---
 
-## Pengujian & Build
+## Testing and Build
 
 ```bash
-npm run typecheck   # Pemeriksaan tipe TypeScript
-npm test            # Menjalankan seluruh suite Vitest (unit & integrasi UI)
-npm run build       # Build produksi Vite + Service Worker PWA
+npm run typecheck   # TypeScript type verification
+npm test            # Run all Vitest unit and UI integration tests
+npm run build       # Production Vite build and PWA Service Worker bundle
 ```
 
-| Suite Test | Cakupan |
+| Test Suite | Coverage |
 | :--- | :--- |
-| `tests/appDate.test.ts` | Konversi UTC ke zona waktu IANA (WIB/WITA/WIT), pengelompokan deadline, grid kalender, dan jadwal kuliah mingguan. |
-| `tests/pinSecurity.test.ts` | Validasi PIN kuat, hashing PBKDF2-SHA256 dengan salt acak, lockout 5 percobaan, dan auto-lock 5 menit. |
-| `tests/backupSchema.test.ts` | Ekspor/impor cadangan JSON v1, validasi skema ketat, kompatibilitas cadangan lama, dan deteksi cadangan usang. |
-| `tests/localDemoAdapter.test.ts` | Registrasi & autentikasi lokal PBKDF2 tanpa akun bawaan, CRUD tugas/matkul/subtugas, soft delete, dan selesai per akun. |
-| `tests/perUserCompletionUi.test.tsx` | Integrasi penuh `AppProvider` + `TaskDetailSheet` untuk memastikan isolasi status selesai antar-akun. |
+| `tests/appDate.test.ts` | UTC-to-IANA timezone round-trips (`WIB`/`WITA`/`WIT`), deadline grouping, calendar grids, and weekly schedule resolution. |
+| `tests/pinSecurity.test.ts` | Strong PIN validation, PBKDF2-SHA256 random-salt hashing, 5-attempt lockout, and 5-minute background lock. |
+| `tests/backupSchema.test.ts` | JSON v1 backup export/import validation, legacy compatibility, and stale-backup detection. |
+| `tests/localDemoAdapter.test.ts` | Zero-default local account registration and PBKDF2 sign-in, CRUD lifecycle, soft delete, and per-account completion. |
+| `tests/perUserCompletionUi.test.tsx` | End-to-end `AppProvider` + `TaskDetailSheet` verification of per-account completion isolation. |
 
 ---
 
-## Privasi & Keamanan Rilis Publik
+## Public Release Privacy and Security
 
-- Tidak ada file `.env`, kunci API, URL database pribadi, maupun riwayat commit privat di dalam repositori ini.
-- Tidak ada akun bawaan, password default, maupun PIN default di dalam kode sumber atau SQL.
-- Seluruh contoh mata kuliah, dosen, dan tugas pada Mode Demo Lokal bersifat fiktif dan hanya disimpan di browser pengguna masing-masing.
+- Contains no `.env` files, API keys, private database URLs, or private Git commit history.
+- Contains no hardcoded accounts, default passwords, or default PINs in application code or SQL files.
+- Sample courses, lecturers, and assignments in Local Demo Mode are fictional and stored only in the local browser.
 
 ---
 
-## Lisensi
+## License
 
-Dirilis di bawah lisensi **MIT**. Lihat berkas [LICENSE](./LICENSE) untuk rincian lengkap.
+Released under the **MIT License**. See [LICENSE](./LICENSE) for details.
