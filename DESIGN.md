@@ -1,27 +1,29 @@
 # DESIGN.md
 
-## Arah Visual: Editorial Hangat & Kontras Tinggi
-1. **Struktur & Tipografi (`Poppins` + `Montserrat`):**
-   - `Montserrat` dipakai untuk judul dan angka besar (`300`, `400`, `600`, `700`, tracking rapat `-0.025em`) dipadukan `Poppins` untuk teks antarmuka dan isi (`14px` body compact, `tabular-nums` pada tanggal, jam langsung, dan penghitung progress).
-   - Tangga ketebalan font eksplisit: `300`, `400`, `600`, `700`.
-   - Hierarki bersih: latar belakang kanvas hangat terpisah jelas dari permukaan kartu, kontrol konsisten, target sentuh minimal `44x44px` (`48px` di kontrol utama mobile).
-2. **Komponen Identitas Visual:**
-   - **Kartu Tanggal Split Kaca Buram (`FrostedDateCard`):** Split pane kiri-kanan dengan orb oranye hangat di balik tepi kaca buram (parallax pointer pegas halus), menampilkan tanggal besar, jam langsung sesuai zona waktu terkonfigurasi, dan ringkasan tugas hari ini.
-   - **Tombol Aksi Utama Pill-Bridge:** Kapsul pill dengan segmen lingkaran panah yang menyatu sebagai penanda satu aksi utama per layar (Masuk, Buat akun, Tambah tugas).
-   - **Dropdown Tema Kustom (`KumiSelect`):** Seluruh kontrol pilih memakai `KumiSelect` berbasis portal solid (`bg-[var(--bg-surface)]`) dengan radius `16px`, panah putar halus, warna mata kuliah, badge semester, dan navigasi keyboard.
-   - **Batas Maksimal Kaca Buram:** `backdrop-filter: blur(...)` hanya dipakai pada maksimal 2 elemen fungsional: panel kiri kartu tanggal/login split dan bilah navigasi mengambang mobile. Kartu tugas, modal, dan pengaturan tetap solid agar teks kontras tinggi di segala kondisi cahaya.
+## Visual Direction: Warm Editorial with High Contrast
 
-## Keputusan Utama
-- **Palet Warna:** Kanvas hangat netral (`#F7F6F3` terang / `#111113` gelap) dipadukan 1 aksen Oranye Hangat (`#C2410C` terang / `#FF7A33` gelap) agar mata kuliah dan status terlambat langsung menonjol.
-- **Tata Letak:** Sidebar 248px di desktop dan bilah bawah 5 tab mengambang di ponsel, menyisakan ruang atas untuk header bersih dan ikon profil di pojok kanan atas.
-- **Tipografi:** Angka, jam langsung, dan judul memakai `Montserrat`, sedangkan teks bacaan memakai `Poppins`.
-- **Spasi & Radius:** Kartu menggunakan radius `24px` untuk komponen utama dan `16px` sampai `18px` untuk baris tugas, sedangkan pill penuh (`9999px`) dipakai pada tombol aksi utama dan tab aktif.
-- **Ikon:** Set ikon SVG geometris khusus (`src/components/Icons.tsx`) dengan ketebalan garis 1.75px agar selaras dengan tipografi.
-- **Gerak & Interaksi:** Transisi halaman (`AnimatePresence`), kapsul navigasi & kalender berbagian (`layoutId`), orb reaktif pointer, tekan tombol skala `0.97`, swipe kartu pegas, dan dukungan penuh `prefers-reduced-motion`.
+1. **Structure and Typography (`Poppins` + `Montserrat`):**
+   - `Montserrat` drives headlines and large numeric figures (`300`, `400`, `600`, `700`, tight `-0.025em` tracking), paired with `Poppins` for interface copy (`14px` compact body, `tabular-nums` on dates, live clocks, and progress counters).
+   - Explicit font weight scale: `300`, `400`, `600`, `700`.
+   - Clear hierarchy: warm neutral canvas separated cleanly from card surfaces, consistent interactive controls, minimum `44x44px` hit targets (`48px` primary mobile controls).
+2. **Signature Interface Components:**
+   - **Frosted Split Date Card (`FrostedDateCard`):** Split pane featuring a warm orange ambient orb behind a frosted surface (subtle spring pointer parallax), displaying large date numerals, live clock for the configured timezone, and daily task counts.
+   - **Pill-Bridge Primary CTA:** Capsule action button joined to a circular arrow segment designating one primary action per screen (Sign in, Create account, Add task).
+   - **Portal Select Menu (`KumiSelect`):** Solid portal-rendered dropdown (`bg-[var(--bg-surface)]`) with `16px` corners, smooth chevron rotation, course color swatches, semester tags, and full keyboard navigation.
+   - **Blur Discipline:** `backdrop-filter: blur(...)` is strictly capped to two functional surfaces: the left pane of `FrostedDateCard` and the floating mobile bottom bar. Task rows, dialogs, and settings remain solid for crisp legibility across lighting conditions.
 
-## Token Warna Terverifikasi WCAG AA (>= 4.5:1 teks normal, >= 3:1 kontrol)
+## Core Design Decisions
 
-### Mode Terang (Light)
+- **Color Palette:** Warm neutral canvas (`#F7F6F3` light / `#111113` dark) paired with a single Warm Orange accent (`#C2410C` light / `#FF7A33` dark) so active courses and overdue alerts draw attention cleanly.
+- **Layout:** `248px` desktop sidebar and floating 5-tab mobile bottom dock, leaving clean top header space with a top-right profile trigger.
+- **Typography:** Numerals, live clock, and headings in `Montserrat`; interface copy in `Poppins`.
+- **Spacing & Radii:** `24px` radius for primary feature cards, `16px` to `18px` for task cards, and `9999px` full pill radius on primary buttons and active navigation tabs.
+- **Icons:** Custom `1.75px` geometric stroke SVG set (`src/components/Icons.tsx`) tuned to match typeface geometry.
+- **Motion & Interaction:** Page crossfades (`AnimatePresence`), shared `layoutId` pill indicators across nav and calendar tabs, pointer-reactive orb, `0.97` press scale, spring card swipes, and full `prefers-reduced-motion` support.
+
+## WCAG AA Verified Color Tokens (`>= 4.5:1` body text, `>= 3:1` UI controls)
+
+### Light Mode
 - `--bg-canvas`: `#F7F6F3`
 - `--bg-surface`: `#FFFFFF`
 - `--bg-elevated`: `#EFECE6`
@@ -40,7 +42,7 @@
 - `--glass-bg`: `rgba(255, 255, 255, 0.78)`
 - `--glass-border`: `rgba(24, 24, 27, 0.10)`
 
-### Mode Gelap (Dark)
+### Dark Mode
 - `--bg-canvas`: `#111113`
 - `--bg-surface`: `#1C1C1F`
 - `--bg-elevated`: `#26262A`
@@ -59,12 +61,12 @@
 - `--glass-bg`: `rgba(28, 28, 31, 0.82)`
 - `--glass-border`: `rgba(244, 244, 245, 0.12)`
 
-### 8 Warna Label Mata Kuliah
-- `terracotta`: `#C2410C` (Terang) / `#FB923C` (Gelap)
-- `cobalt`: `#1D4ED8` (Terang) / `#60A5FA` (Gelap)
-- `emerald`: `#15803D` (Terang) / `#4ADE80` (Gelap)
-- `plum`: `#7E22CE` (Terang) / `#C084FC` (Gelap)
-- `teal`: `#0F766E` (Terang) / `#2DD4BF` (Gelap)
-- `crimson`: `#BE123C` (Terang) / `#FB7185` (Gelap)
-- `amber`: `#A16207` (Terang) / `#FBBF24` (Gelap)
-- `slate`: `#334155` (Terang) / `#CBD5E1` (Gelap)
+### 8 Course Label Tokens
+- `terracotta`: `#C2410C` (Light) / `#FB923C` (Dark)
+- `cobalt`: `#1D4ED8` (Light) / `#60A5FA` (Dark)
+- `emerald`: `#15803D` (Light) / `#4ADE80` (Dark)
+- `plum`: `#7E22CE` (Light) / `#C084FC` (Dark)
+- `teal`: `#0F766E` (Light) / `#2DD4BF` (Dark)
+- `crimson`: `#BE123C` (Light) / `#FB7185` (Dark)
+- `amber`: `#A16207` (Light) / `#FBBF24` (Dark)
+- `slate`: `#334155` (Light) / `#CBD5E1` (Dark)
