@@ -40,6 +40,18 @@ This public release contains no private database credentials, campus data, preco
 
 ---
 
+## Promo Video
+
+<p align="center">
+  <a href="https://github.com/Aydrz/kumi-public/releases/download/v1.0.0/kumi-public-promo.mp4">
+    <img src="docs/media/kumi-public-preview.gif" alt="KuMi (Kuliah Kami) 25-Second Promo Video Preview" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>Auto-playing animated preview. Click the preview to watch or download the full 1080p HD MP4 with audio (<a href="https://github.com/Aydrz/kumi-public/releases/download/v1.0.0/kumi-public-promo.mp4">Direct HD MP4</a> | <a href="docs/media/kumi-public-promo.mp4">Repository MP4</a>).</sub>
+</p>
+
 ## Operating Modes
 
 KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data/localDemoAdapter.ts`):
