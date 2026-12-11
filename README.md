@@ -14,6 +14,12 @@
   <img src="https://img.shields.io/badge/License-MIT-15803D?style=flat-square" alt="MIT License" />
 </p>
 
+<p>
+  <a href="docs/media/kumi-public-promo.mp4">
+    <img src="https://img.shields.io/badge/Watch-Promo%20Video%20(25s)-1e6bf1?style=for-the-badge" alt="Watch KuMi Promo Video" />
+  </a>
+</p>
+
 </div>
 
 ---
