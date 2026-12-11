@@ -1,5 +1,9 @@
 <div align="center">
 
+<p>
+  <img src="public/icons/icon.svg" alt="KuMi Logo" width="80" height="80" />
+</p>
+
 <h1>KuMi (Kuliah Kami)</h1>
 
 <p><strong>A shared university task and weekly class schedule web app (PWA) with per-account task completion.</strong></p>
@@ -15,6 +19,10 @@
 </p>
 
 <p>
+  <a href="https://github.com/Aydrz/kumi-public/releases/latest">
+    <img src="https://img.shields.io/badge/Download-KuMi%20v1.0.0%20PWA%20ZIP-0f172a?style=for-the-badge" alt="Download KuMi v1.0.0 PWA ZIP" />
+  </a>
+  &nbsp;
   <a href="docs/media/kumi-public-promo.mp4">
     <img src="https://img.shields.io/badge/Watch-Promo%20Video%20(25s)-1e6bf1?style=for-the-badge" alt="Watch KuMi Promo Video" />
   </a>
