@@ -36,7 +36,7 @@
 
 Semesters, courses, class schedules, and assignments are shared across all members in the same workspace, while **task completion is tracked independently per account**. When one member checks off an assignment, other members still see it as unfinished until they mark it done themselves.
 
-This public release contains no private database credentials, campus data, preconfigured accounts, default passwords, or default PINs. You can try it immediately in the browser using your own local accounts or connect it to your own Supabase project.
+This public release contains no private database credentials, campus data, preconfigured accounts, or default passwords. You can try it immediately in the browser using your own local accounts or connect it to your own Supabase project.
 
 ---
 
@@ -83,11 +83,10 @@ KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data
 - Manage multiple semesters with one active semester and archived previous terms.
 - Full CRUD for courses (name, class code, lecturer, 8 WCAG AA color tokens for light and dark themes) and multi-session weekly schedules.
 
-### 5. Device Security with Zero Default Credentials
-- Account passwords require at least 10 characters.
-- Per-device 6-digit PIN lock encrypted locally with `PBKDF2-SHA256` (100,000 iterations and a random 16-byte salt). There is no initial or default PIN: new users set their own PIN right after signing in.
-- Built-in validation rejects weak PINs, repeated digits (`111111`), repeating patterns (`454545`), and sequential runs (`123456`, `654321`).
-- Five consecutive wrong PIN attempts clear the local session, and the screen locks automatically after 5 minutes in the background.
+### 5. Account Security with Direct Session Sign-In
+- Account passwords require at least 10 characters (hashed locally with `PBKDF2-SHA256` and a random 16-byte salt in Local Demo Mode, or managed by Supabase Auth in Cloud Mode).
+- Signing in takes you directly to the workspace without an extra post-login PIN screen, and active sessions stay open across reloads until you sign out or the session expires.
+- Users can update their password or sign out at any time from Settings.
 
 ### 6. JSON Backup, 30-Day Soft Delete, and Web Push PWA
 - **JSON Backup and Restore:** Strict schema validation (`src/core/backupSchema.ts`) with an automatic safety backup download before overwriting existing data.
@@ -122,19 +121,18 @@ KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data
 ├── src/
 │   ├── App.tsx                                   # Main router and workspace layout
 │   ├── components/                               # Reusable UI components
-│   ├── context/AppContext.tsx                    # App state, auth session, PIN gate, and CRUD actions
+│   ├── context/AppContext.tsx                    # App state, auth session, and CRUD actions
 │   ├── core/
 │   │   ├── appDate.ts                            # IANA timezone conversion and weekly schedule logic
 │   │   ├── backupSchema.ts                       # Backup JSON v1 creation and validation
 │   │   ├── courseColors.ts                       # 8 WCAG AA course color tokens
-│   │   ├── motion.ts                             # Spring animation presets
-│   │   └── pinSecurity.ts                        # PIN validation, PBKDF2-SHA256, lockout, auto-lock
+│   │   └── motion.ts                             # Spring animation presets
 │   ├── data/
 │   │   ├── localDemoAdapter.ts                   # Browser-local adapter with user-created accounts
 │   │   ├── pushClient.ts                         # Browser Web Push subscription helpers
 │   │   ├── repository.ts                         # Repository interface and username email mapping
 │   │   └── supabaseAdapter.ts                    # Supabase PostgreSQL and Auth adapter
-│   ├── pages/                                    # Dashboard, Tasks, Schedule, Calendar, Courses, Settings, Login, PIN
+│   ├── pages/                                    # Dashboard, Tasks, Schedule, Calendar, Courses, Settings, Login
 │   ├── styles/                                   # Light/dark theme CSS tokens and base styles
 │   ├── sw.ts                                     # Service worker precaching and push event handlers
 │   └── types/domain.ts                           # Domain TypeScript types
@@ -145,7 +143,7 @@ KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data
 │   │   └── 202611210001_per_user_task_completion.sql # Per-account completion table and RLS
 │   ├── functions/send-reminders/index.ts         # Scheduled Web Push Edge Function
 │   └── seed_example.sql                          # Placeholder SQL template for profiles and sample courses
-└── tests/                                        # 5 unit and UI integration test suites
+└── tests/                                        # 4 unit and UI integration test suites
 ```
 
 ---
@@ -164,9 +162,8 @@ npm run dev
 Open the local URL printed by Vite (typically `http://localhost:5173`).
 
 1. Without `.env.local`, KuMi starts automatically in **Local Demo Mode**.
-2. Create your first local account on the welcome screen (display name, username, and a password of at least 10 characters).
-3. Choose your personal 6-digit device PIN.
-4. To test **per-account task completion**, go to Settings -> Sign Out, switch to the Create Account tab, register a second local account, and toggle completion on the same task.
+2. Create your first local account on the welcome screen (display name, username, and a password of at least 10 characters) to enter the workspace directly.
+3. To test **per-account task completion**, go to Settings -> Sign Out, switch to the Create Account tab, register a second local account, and toggle completion on the same task.
 
 ---
 
@@ -249,7 +246,6 @@ npm run build       # Production Vite build and PWA Service Worker bundle
 | Test Suite | Coverage |
 | :--- | :--- |
 | `tests/appDate.test.ts` | UTC-to-IANA timezone round-trips (`WIB`/`WITA`/`WIT`), deadline grouping, calendar grids, and weekly schedule resolution. |
-| `tests/pinSecurity.test.ts` | Strong PIN validation, PBKDF2-SHA256 random-salt hashing, 5-attempt lockout, and 5-minute background lock. |
 | `tests/backupSchema.test.ts` | JSON v1 backup export/import validation, legacy compatibility, and stale-backup detection. |
 | `tests/localDemoAdapter.test.ts` | Zero-default local account registration and PBKDF2 sign-in, CRUD lifecycle, soft delete, and per-account completion. |
 | `tests/perUserCompletionUi.test.tsx` | End-to-end `AppProvider` + `TaskDetailSheet` verification of per-account completion isolation. |
@@ -259,7 +255,7 @@ npm run build       # Production Vite build and PWA Service Worker bundle
 ## Public Release Privacy and Security
 
 - Contains no `.env` files, API keys, private database URLs, or private Git commit history.
-- Contains no hardcoded accounts, default passwords, or default PINs in application code or SQL files.
+- Contains no hardcoded accounts or default passwords in application code or SQL files.
 - Sample courses, lecturers, and assignments in Local Demo Mode are fictional and stored only in the local browser.
 
 ---

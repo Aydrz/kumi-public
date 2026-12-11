@@ -7,12 +7,12 @@
 - **Bahasa Antarmuka:** Bahasa Indonesia sehari-hari yang jelas dan langsung ke inti.
 
 ## Pengguna & Akses
-- **Akun:** Tanpa password atau PIN bawaan.
+- **Akun:** Tanpa password bawaan.
   - Pada **Mode Demo Lokal** (tanpa konfigurasi Supabase), pengguna membuat akun lokal sendiri di browser dengan password minimal 10 karakter (disimpan dengan hash `PBKDF2-SHA256` + salt acak). Pengguna dapat membuat lebih dari satu akun lokal untuk menguji perilaku multi-akun.
   - Pada **Mode Cloud (Supabase)**, akun dikelola melalui Supabase Authentication milik masing-masing pengguna dan dihubungkan ke tabel `public.profiles`.
 - **Kepemilikan Data:** Daftar tugas, mata kuliah, semester, dan jadwal kuliah dikelola bersama oleh semua anggota yang terdaftar. Status selesai tugas disimpan per akun di `public.tugas_selesai`, sehingga saat satu akun menandai tugas selesai, akun lain tetap melihat tugas tersebut belum selesai sampai menandainya sendiri.
 - **Penanda Pembuat:** Menampilkan nama tampil pembuat dan pengubah terakhir pada kartu dan detail tugas.
-- **Keamanan Perangkat:** Login username/email dan password (minimal 10 karakter), dilanjutkan pengaturan PIN 6 digit pribadi per perangkat (`PBKDF2-SHA256` + salt acak) tanpa PIN bawaan. Sistem menolak PIN lemah, angka berulang, atau angka berurutan. Salah 5 kali menghapus sesi lokal, dan layar mengunci otomatis setelah 5 menit di latar belakang.
+- **Keamanan Akun:** Login username/email dan password (minimal 10 karakter) langsung menuju ruang kerja tanpa langkah PIN tambahan. Sesi tetap aktif di perangkat hingga pengguna keluar atau sesi kedaluwarsa.
 
 ## Cakupan Fitur
 - **Beranda:** Kartu tanggal dan jam langsung sesuai zona waktu terkonfigurasi (`VITE_TIMEZONE`), ringkasan tugas belum selesai dan terlambat, serta daftar tugas aktif.
@@ -20,7 +20,7 @@
 - **Jadwal:** Kartu jadwal kuliah terdekat dan daftar jadwal mingguan lengkap (`Senin` sampai `Minggu`) untuk semester aktif.
 - **Kalender:** Tampilan Bulan dan Minggu, titik berwarna per mata kuliah untuk deadline tugas dan jadwal kuliah rutin, serta panel detail tanggal yang diketuk.
 - **Kuliah:** Manajemen semester (satu semester aktif, semester lama bisa diarsipkan), CRUD mata kuliah (nama, kode/kelas, dosen, 8 pilihan warna label), jadwal kuliah mingguan multi-sesi, dan halaman detail per mata kuliah.
-- **Pengaturan:** Tema (`Terang`, `Gelap`, `Sistem`), pengingat Web Push dan jam ringkasan pagi, panduan pemasangan ke layar utama iPhone/iPad, Simpan & Pulihkan cadangan JSON (dengan cadangan pengaman otomatis sebelum menimpa data), daftar `Baru Dihapus` (soft delete 30 hari), Ganti PIN, Ganti password, Kunci layar, dan Keluar.
+- **Pengaturan:** Tema (`Terang`, `Gelap`, `Sistem`), pengingat Web Push dan jam ringkasan pagi, panduan pemasangan ke layar utama iPhone/iPad, Simpan & Pulihkan cadangan JSON (dengan cadangan pengaman otomatis sebelum menimpa data), daftar `Baru Dihapus` (soft delete 30 hari), Ganti password, dan Keluar.
 
 ## Zona Waktu & Ketahanan
 - Semua tanggal disimpan sebagai UTC (`timestamptz`), lalu dihitung dan ditampilkan konsisten pada zona waktu IANA yang diatur melalui `VITE_TIMEZONE` (default `Asia/Jakarta` / WIB, dapat diubah ke `Asia/Makassar` / WITA, `Asia/Jayapura` / WIT, atau zona lain).

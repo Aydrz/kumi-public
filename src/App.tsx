@@ -13,7 +13,6 @@ import { CalendarPage } from './pages/CalendarPage';
 import { CoursesPage } from './pages/CoursesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
-import { PinGatePage } from './pages/PinGatePage';
 import { SchedulePage } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TasksPage } from './pages/TasksPage';
@@ -30,7 +29,6 @@ function AuthenticatedWorkspace() {
     themePreference,
     isDark,
     quickToggleTheme,
-    lockNow,
     createTask,
     updateTask,
     toggleTaskDone,
@@ -119,7 +117,6 @@ function AuthenticatedWorkspace() {
       themePreference={themePreference}
       isDark={isDark}
       onQuickToggleTheme={quickToggleTheme}
-      onLockNow={lockNow}
       overdueCount={overdueCount}
     >
       <AnimatePresence mode="wait" initial={false}>
@@ -199,7 +196,7 @@ function AuthenticatedWorkspace() {
 }
 
 function KumiRouter() {
-  const { authReady, session, pinGateMode, toasts, dismissToast } = useApp();
+  const { authReady, session, toasts, dismissToast } = useApp();
 
   if (!authReady) {
     return (
@@ -211,7 +208,7 @@ function KumiRouter() {
     );
   }
 
-  const routeKey = !session ? 'login' : pinGateMode !== 'none' ? `pin-${pinGateMode}` : 'workspace';
+  const routeKey = !session ? 'login' : 'workspace';
 
   return (
     <>
@@ -223,13 +220,7 @@ function KumiRouter() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
         >
-          {!session ? (
-            <LoginPage />
-          ) : pinGateMode !== 'none' ? (
-            <PinGatePage />
-          ) : (
-            <AuthenticatedWorkspace />
-          )}
+          {!session ? <LoginPage /> : <AuthenticatedWorkspace />}
         </motion.div>
       </AnimatePresence>
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />

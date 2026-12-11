@@ -38,9 +38,7 @@ export function SettingsPage() {
     restoreBackupJson,
     restoreDeletedTask,
     permanentlyDeleteTask,
-    triggerPinChangeFlow,
     changePassword,
-    lockNow,
     logout,
     savePushSub,
     removePushSub,
@@ -165,7 +163,7 @@ export function SettingsPage() {
           Pengaturan
         </h1>
         <p className="text-[0.84375rem] text-[var(--text-muted)]">
-          Tampilan, pengingat Web Push, cadangan data, pemulihan tugas, dan keamanan perangkat.
+          Tampilan, pengingat Web Push, cadangan data, pemulihan tugas, dan keamanan akun.
         </p>
       </div>
 
@@ -435,29 +433,11 @@ export function SettingsPage() {
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            onClick={triggerPinChangeFlow}
-            data-testid="settings-change-pin-btn"
-            className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer"
-          >
-            Ganti PIN perangkat
-          </button>
-
-          <button
-            type="button"
             onClick={() => setPasswordModalOpen(true)}
             data-testid="settings-change-password-btn"
             className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer"
           >
             Ganti password
-          </button>
-
-          <button
-            type="button"
-            onClick={lockNow}
-            data-testid="settings-lock-btn"
-            className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer"
-          >
-            Kunci layar
           </button>
 
           <button

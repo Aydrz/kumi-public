@@ -9,13 +9,11 @@ const TEST_PW_B = 'sandi-ui-dimas-2026';
 function PerUserHarness({ targetTaskId }: { targetTaskId: string }) {
   const {
     session,
-    pinGateMode,
     activeTasks,
     courses,
     login,
     registerLocalAccount,
     logout,
-    completePinSetup,
     toggleTaskDone,
     createTask,
     updateTask,
@@ -31,7 +29,6 @@ function PerUserHarness({ targetTaskId }: { targetTaskId: string }) {
   return (
     <div>
       <div data-testid="harness-user">{session?.username ?? 'guest'}</div>
-      <div data-testid="harness-pin-mode">{pinGateMode}</div>
       <div data-testid="harness-task-count">{activeTasks.length}</div>
       <div data-testid="harness-task-titles">{activeTasks.map((t) => t.judul).join('|')}</div>
 
@@ -61,9 +58,6 @@ function PerUserHarness({ targetTaskId }: { targetTaskId: string }) {
       </button>
       <button type="button" onClick={() => void login('rina', TEST_PW_A)}>
         login-rina
-      </button>
-      <button type="button" onClick={() => void completePinSetup('246810')}>
-        setup-pin
       </button>
       <button type="button" onClick={() => void logout()}>
         logout
@@ -120,6 +114,8 @@ function PerUserHarness({ targetTaskId }: { targetTaskId: string }) {
 describe('Per-account task completion UI flow (AppProvider + TaskDetailSheet)', () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem('kumi_pin_record_v1', '{"legacy":true}');
+    localStorage.setItem('kumi_last_hidden_at', '1700000000000');
     vi.stubEnv('VITE_SUPABASE_URL', '');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
 
@@ -141,19 +137,20 @@ describe('Per-account task completion UI flow (AppProvider + TaskDetailSheet)', 
     vi.unstubAllEnvs();
   });
 
-  it('isolates task completion per account while keeping task creation and edits shared', async () => {
+  it('loads workspace directly after login without a PIN step and isolates completion per account', async () => {
     render(
       <AppProvider>
         <PerUserHarness targetTaskId="task-2" />
       </AppProvider>
     );
 
-    // Register local account Rina and set personal 6-digit PIN.
+    // Boot cleans legacy PIN keys from localStorage automatically.
+    await waitFor(() => expect(localStorage.getItem('kumi_pin_record_v1')).toBeNull());
+    expect(localStorage.getItem('kumi_last_hidden_at')).toBeNull();
+
+    // Register local account Rina -> goes straight into workspace with tasks loaded.
     fireEvent.click(screen.getByText('register-rina'));
     await waitFor(() => expect(screen.getByTestId('harness-user').textContent).toBe('rina'));
-    await waitFor(() => expect(screen.getByTestId('harness-pin-mode').textContent).toBe('setup'));
-    fireEvent.click(screen.getByText('setup-pin'));
-    await waitFor(() => expect(screen.getByTestId('harness-pin-mode').textContent).toBe('none'));
     await waitFor(() => expect(screen.getByTestId('detail-my-status').textContent).toBe('Belum selesai'));
     expect(screen.getByTestId('detail-completed-by').textContent).toContain('Belum ada');
 
@@ -168,9 +165,6 @@ describe('Per-account task completion UI flow (AppProvider + TaskDetailSheet)', 
 
     fireEvent.click(screen.getByText('register-dimas'));
     await waitFor(() => expect(screen.getByTestId('harness-user').textContent).toBe('dimas'));
-    await waitFor(() => expect(screen.getByTestId('harness-pin-mode').textContent).toBe('setup'));
-    fireEvent.click(screen.getByText('setup-pin'));
-    await waitFor(() => expect(screen.getByTestId('harness-pin-mode').textContent).toBe('none'));
     await waitFor(() => expect(screen.getByTestId('detail-my-status').textContent).toBe('Belum selesai'));
     expect(screen.getByTestId('detail-completed-by').textContent).toContain('Rina Putri');
 
@@ -186,15 +180,12 @@ describe('Per-account task completion UI flow (AppProvider + TaskDetailSheet)', 
       )
     );
 
-    // Switch back to Rina: sees shared new task + edited title AND still sees task-2 as Selesai.
+    // Switch back to Rina: directly loads workspace with shared new task + edited title AND task-2 still Selesai.
     fireEvent.click(screen.getByText('logout'));
     await waitFor(() => expect(screen.getByTestId('harness-user').textContent).toBe('guest'));
 
     fireEvent.click(screen.getByText('login-rina'));
     await waitFor(() => expect(screen.getByTestId('harness-user').textContent).toBe('rina'));
-    await waitFor(() => expect(screen.getByTestId('harness-pin-mode').textContent).toBe('setup'));
-    fireEvent.click(screen.getByText('setup-pin'));
-    await waitFor(() => expect(screen.getByTestId('harness-pin-mode').textContent).toBe('none'));
     await waitFor(() => expect(screen.getByTestId('detail-my-status').textContent).toBe('Selesai'));
     expect(screen.getByTestId('harness-task-titles').textContent).toContain('Tugas Kelompok Jaringan');
     expect(screen.getByTestId('harness-task-titles').textContent).toContain(

@@ -24,17 +24,6 @@ import type {
   UserProfile
 } from '../types/domain';
 import {
-  clearBackgroundTimestamp,
-  clearPinRecord,
-  getPinRecord,
-  markBackgroundTimestamp,
-  recordFailedPinAttempt,
-  resetFailedPinAttempts,
-  setCustomPinRecord,
-  shouldLockAfterBackground,
-  verifyPin
-} from '../core/pinSecurity';
-import {
   getLastBackupTimestamp,
   isBackupStale,
   saveLastBackupTimestamp,
@@ -45,10 +34,19 @@ import type { LocalAccountRegistrationInput, LocalAccountSummary } from '../data
 import { createRepository } from '../data/supabaseAdapter';
 import type { ToastItem } from '../components/ToastViewport';
 
-type PinGateMode = 'none' | 'setup' | 'unlock';
-
 const THEME_STORAGE_KEY = 'kumi_theme';
-const HAD_PIN_FLAG_KEY = 'kumi_had_active_session';
+const HAD_ACTIVE_SESSION_KEY = 'kumi_had_active_session';
+const LEGACY_PIN_STORAGE_KEYS = ['kumi_pin_record_v1', 'kumi_last_hidden_at'] as const;
+
+function clearLegacyPinStorage(): void {
+  try {
+    for (const key of LEGACY_PIN_STORAGE_KEYS) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage cleanup failure.
+  }
+}
 
 interface AppContextValue {
   mode: 'demo' | 'supabase';
@@ -58,7 +56,6 @@ interface AppContextValue {
   quickToggleTheme: () => void;
   session: AppSession | null;
   authReady: boolean;
-  pinGateMode: PinGateMode;
   sessionExpiredMessage: string | null;
   activeTab: KumiTab;
   setActiveTab: (tab: KumiTab) => void;
@@ -84,11 +81,6 @@ interface AppContextValue {
   registerLocalAccount: (input: LocalAccountRegistrationInput) => Promise<void>;
   listLocalAccounts: () => Promise<LocalAccountSummary[]>;
   logout: () => Promise<void>;
-  lockNow: () => void;
-  forgotPinReset: () => Promise<void>;
-  completePinSetup: (newPin: string) => Promise<void>;
-  submitUnlockPin: (pin: string) => Promise<{ ok: boolean; error?: string }>;
-  triggerPinChangeFlow: () => void;
   changePassword: (newPassword: string) => Promise<void>;
   updateNotificationPrefs: (
     patch: Partial<Pick<UserProfile, 'jamRingkasanPagi' | 'pengingatAktif' | 'pengingatJadwalAktif'>>
@@ -143,7 +135,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [session, setSession] = useState<AppSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [pinGateMode, setPinGateMode] = useState<PinGateMode>('none');
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<KumiTab>('beranda');
 
@@ -215,28 +206,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     async function boot() {
+      clearLegacyPinStorage();
       const existing = await repo.getSession();
       if (!active) return;
 
       if (!existing) {
-        const hadPrevSession = localStorage.getItem(HAD_PIN_FLAG_KEY) === '1';
+        const hadPrevSession = localStorage.getItem(HAD_ACTIVE_SESSION_KEY) === '1';
         if (hadPrevSession) {
           setSessionExpiredMessage('Sesi habis, masuk lagi pakai password.');
-          localStorage.removeItem(HAD_PIN_FLAG_KEY);
+          localStorage.removeItem(HAD_ACTIVE_SESSION_KEY);
         }
         setSession(null);
-        setPinGateMode('none');
         setAuthReady(true);
         return;
       }
 
       setSession(existing);
-      const pinRecord = getPinRecord(existing.userId);
-      if (!pinRecord) {
-        setPinGateMode('setup');
-      } else {
-        setPinGateMode('unlock');
-      }
       setAuthReady(true);
     }
     void boot();
@@ -246,45 +231,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [repo]);
 
   useEffect(() => {
-    if (session && pinGateMode === 'none') {
+    if (session) {
       void refreshData();
     }
-  }, [session, pinGateMode, refreshData]);
-
-  // Lock screen automatically after 5 minutes in background (PRD 4.2).
-  useEffect(() => {
-    function handleVisibilityChange() {
-      if (!session) return;
-      if (document.visibilityState === 'hidden') {
-        markBackgroundTimestamp(Date.now());
-      } else if (document.visibilityState === 'visible' && pinGateMode === 'none') {
-        if (shouldLockAfterBackground(Date.now())) {
-          const pinRec = getPinRecord(session.userId);
-          setPinGateMode(!pinRec ? 'setup' : 'unlock');
-        }
-        clearBackgroundTimestamp();
-      }
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [session, pinGateMode]);
+  }, [session, refreshData]);
 
   const login = useCallback(
     async (username: string, password: string) => {
       const loggedIn = await repo.signInWithUsername(username, password);
-      localStorage.setItem(HAD_PIN_FLAG_KEY, '1');
+      clearLegacyPinStorage();
+      localStorage.setItem(HAD_ACTIVE_SESSION_KEY, '1');
       setSessionExpiredMessage(null);
       setSession(loggedIn);
-
-      const pinRec = getPinRecord(loggedIn.userId);
-      if (!pinRec) {
-        setPinGateMode('setup');
-      } else {
-        resetFailedPinAttempts(loggedIn.userId);
-        clearBackgroundTimestamp();
-        setPinGateMode('none');
-      }
     },
     [repo]
   );
@@ -295,10 +253,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         throw new Error('Pendaftaran akun lokal hanya tersedia pada mode demo lokal.');
       }
       const created = await repo.registerLocalAccount(input);
-      localStorage.setItem(HAD_PIN_FLAG_KEY, '1');
+      clearLegacyPinStorage();
+      localStorage.setItem(HAD_ACTIVE_SESSION_KEY, '1');
       setSessionExpiredMessage(null);
       setSession(created);
-      setPinGateMode('setup');
     },
     [repo]
   );
@@ -310,92 +268,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await repo.signOut();
-    localStorage.removeItem(HAD_PIN_FLAG_KEY);
-    clearBackgroundTimestamp();
+    localStorage.removeItem(HAD_ACTIVE_SESSION_KEY);
+    clearLegacyPinStorage();
     setSession(null);
     setAllTasks([]);
     setTaskCompletions([]);
     setSubtasks([]);
-    setPinGateMode('none');
     setSessionExpiredMessage(null);
     setActiveTab('beranda');
   }, [repo]);
-
-  const lockNow = useCallback(() => {
-    if (!session) return;
-    const pinRec = getPinRecord(session.userId);
-    setPinGateMode(!pinRec ? 'setup' : 'unlock');
-  }, [session]);
-
-  const forgotPinReset = useCallback(async () => {
-    clearPinRecord();
-    await repo.signOut();
-    localStorage.removeItem(HAD_PIN_FLAG_KEY);
-    setSession(null);
-    setAllTasks([]);
-    setTaskCompletions([]);
-    setSubtasks([]);
-    setPinGateMode('none');
-    setSessionExpiredMessage('PIN perangkat direset. Masuk lagi pakai password lalu buat PIN baru.');
-  }, [repo]);
-
-  const completePinSetup = useCallback(
-    async (newPin: string) => {
-      if (!session) throw new Error('Sesi belum aktif.');
-      await setCustomPinRecord(session.userId, newPin);
-      clearBackgroundTimestamp();
-      setPinGateMode('none');
-      pushToast({ message: 'PIN baru berhasil disimpan untuk perangkat ini.' });
-    },
-    [session, pushToast]
-  );
-
-  const submitUnlockPin = useCallback(
-    async (pin: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!session) return { ok: false, error: 'Sesi habis, masuk lagi pakai password.' };
-      const record = getPinRecord(session.userId);
-      if (!record) {
-        setPinGateMode('setup');
-        return { ok: false, error: 'PIN perangkat belum diatur.' };
-      }
-
-      const valid = await verifyPin(pin, record);
-      if (valid) {
-        resetFailedPinAttempts(session.userId);
-        clearBackgroundTimestamp();
-        setPinGateMode('none');
-        return { ok: true };
-      }
-
-      const attemptResult = recordFailedPinAttempt(session.userId);
-      if (attemptResult.lockedOut) {
-        clearPinRecord();
-        await repo.signOut();
-        localStorage.removeItem(HAD_PIN_FLAG_KEY);
-        setSession(null);
-        setAllTasks([]);
-        setTaskCompletions([]);
-        setSubtasks([]);
-        setPinGateMode('none');
-        setSessionExpiredMessage('Salah PIN 5 kali. Sesi dihapus, masuk lagi pakai password.');
-        return {
-          ok: false,
-          error: 'Salah PIN 5 kali. Sesi dihapus, masuk lagi pakai password.'
-        };
-      }
-
-      return {
-        ok: false,
-        error: `PIN salah. Sisa kesempatan: ${attemptResult.remaining} kali.`
-      };
-    },
-    [repo, session]
-  );
-
-  const triggerPinChangeFlow = useCallback(() => {
-    if (!session) return;
-    setPinGateMode('setup');
-  }, [session]);
 
   const changePassword = useCallback(
     async (newPassword: string) => {
@@ -754,7 +635,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     quickToggleTheme,
     session,
     authReady,
-    pinGateMode,
     sessionExpiredMessage,
     activeTab,
     setActiveTab,
@@ -780,11 +660,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     registerLocalAccount,
     listLocalAccounts,
     logout,
-    lockNow,
-    forgotPinReset,
-    completePinSetup,
-    submitUnlockPin,
-    triggerPinChangeFlow,
     changePassword,
     updateNotificationPrefs,
     createSemester,

@@ -9,7 +9,6 @@ import {
   ChecklistIcon,
   ClockIcon,
   HomeIcon,
-  LockIcon,
   MoonIcon,
   SunIcon,
   UserIcon
@@ -23,7 +22,6 @@ interface AppShellProps {
   themePreference: ThemePreference;
   isDark: boolean;
   onQuickToggleTheme: () => void;
-  onLockNow: () => void;
   overdueCount: number;
   children: ReactNode;
 }
@@ -56,7 +54,6 @@ export function AppShell({
   semesterName,
   isDark,
   onQuickToggleTheme,
-  onLockNow,
   overdueCount,
   children
 }: AppShellProps) {
@@ -163,17 +160,6 @@ export function AppShell({
                     {isDark ? <SunIcon size={18} /> : <MoonIcon size={18} />}
                   </motion.span>
                 </AnimatePresence>
-              </button>
-
-              <button
-                type="button"
-                onClick={onLockNow}
-                aria-label="Kunci layar"
-                title="Kunci layar"
-                data-testid="quick-lock-btn"
-                className="kumi-pressable inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer"
-              >
-                <LockIcon size={18} />
               </button>
 
               <button
