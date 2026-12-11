@@ -30,7 +30,12 @@ import {
   triggerJsonDownload
 } from '../core/backupSchema';
 import { localInputToUtcIso, toAppDateParts } from '../core/appDate';
-import type { LocalAccountRegistrationInput, LocalAccountSummary } from '../data/repository';
+import {
+  getConfiguredAdminUsernames,
+  type CreateMemberInput,
+  type LocalAccountRegistrationInput,
+  type LocalAccountSummary
+} from '../data/repository';
 import { createRepository } from '../data/supabaseAdapter';
 import type { ToastItem } from '../components/ToastViewport';
 
@@ -61,6 +66,7 @@ interface AppContextValue {
   setActiveTab: (tab: KumiTab) => void;
   profiles: UserProfile[];
   currentProfile: UserProfile | null;
+  canManageUsers: boolean;
   semesters: Semester[];
   activeSemester: Semester | null;
   courses: Course[];
@@ -82,6 +88,8 @@ interface AppContextValue {
   listLocalAccounts: () => Promise<LocalAccountSummary[]>;
   logout: () => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
+  updateDisplayName: (namaTampil: string) => Promise<void>;
+  createMemberAccount: (input: CreateMemberInput) => Promise<UserProfile>;
   updateNotificationPrefs: (
     patch: Partial<Pick<UserProfile, 'jamRingkasanPagi' | 'pengingatAktif' | 'pengingatJadwalAktif'>>
   ) => Promise<void>;
@@ -278,12 +286,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveTab('beranda');
   }, [repo]);
 
+  const canManageUsers = useMemo(() => {
+    if (!session) return false;
+    const configuredAdmins = getConfiguredAdminUsernames();
+    if (configuredAdmins.length > 0) {
+      return configuredAdmins.includes(session.username.trim().toLowerCase());
+    }
+    if (repo.mode === 'demo') {
+      return profiles.length === 0 || profiles[0]?.id === session.userId;
+    }
+    return false;
+  }, [session, profiles, repo.mode]);
+
   const changePassword = useCallback(
     async (newPassword: string) => {
       await repo.changePassword(newPassword);
       pushToast({ message: 'Password berhasil diperbarui.' });
     },
     [repo, pushToast]
+  );
+
+  const updateDisplayName = useCallback(
+    async (namaTampil: string) => {
+      if (!session) throw new Error('Sesi belum aktif.');
+      const updated = await repo.updateDisplayName(session.userId, namaTampil);
+      setProfiles((prev) =>
+        prev.some((p) => p.id === updated.id)
+          ? prev.map((p) => (p.id === updated.id ? updated : p))
+          : [...prev, updated]
+      );
+      setSession((prev) => (prev ? { ...prev, namaTampil: updated.namaTampil } : prev));
+      pushToast({ message: 'Nama akun berhasil diperbarui.' });
+    },
+    [repo, session, pushToast]
+  );
+
+  const createMemberAccount = useCallback(
+    async (input: CreateMemberInput): Promise<UserProfile> => {
+      if (!session || !canManageUsers) {
+        throw new Error('Hanya akun admin yang dapat menambahkan user baru.');
+      }
+      const created = await repo.createMemberAccount(input);
+      setProfiles((prev) => [...prev.filter((p) => p.id !== created.id), created]);
+      pushToast({ message: `User "${created.username}" berhasil ditambahkan.` });
+      return created;
+    },
+    [repo, session, canManageUsers, pushToast]
   );
 
   const updateNotificationPrefs = useCallback(
@@ -640,6 +688,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveTab,
     profiles,
     currentProfile,
+    canManageUsers,
     semesters,
     activeSemester,
     courses,
@@ -661,6 +710,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     listLocalAccounts,
     logout,
     changePassword,
+    updateDisplayName,
+    createMemberAccount,
     updateNotificationPrefs,
     createSemester,
     setActiveSemesterById,

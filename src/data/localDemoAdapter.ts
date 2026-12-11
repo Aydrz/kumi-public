@@ -14,11 +14,16 @@ import type {
 } from '../types/domain';
 import { addDaysToDateKey, localInputToUtcIso, toAppDateParts } from '../core/appDate';
 import { createBackupPayload } from '../core/backupSchema';
-import type {
-  KumiRepository,
-  LocalAccountRegistrationInput,
-  LocalAccountSummary,
-  SnapshotData
+import {
+  USERNAME_PATTERN,
+  formatDefaultDisplayName,
+  getConfiguredAdminUsernames,
+  normalizeUsernameInput,
+  type CreateMemberInput,
+  type KumiRepository,
+  type LocalAccountRegistrationInput,
+  type LocalAccountSummary,
+  type SnapshotData
 } from './repository';
 
 const DEMO_DB_KEY = 'kumi_public_demo_db_v1';
@@ -493,6 +498,82 @@ export class LocalDemoAdapter implements KumiRepository {
     db.profiles[idx] = { ...db.profiles[idx], ...patch };
     writeDb(db);
     return db.profiles[idx];
+  }
+
+  async updateDisplayName(userId: string, namaTampil: string): Promise<UserProfile> {
+    const clean = namaTampil.trim();
+    if (clean.length < 2) {
+      throw new Error('Nama tampil minimal 2 karakter.');
+    }
+    if (clean.length > 60) {
+      throw new Error('Nama tampil maksimal 60 karakter.');
+    }
+
+    const db = readDb();
+    const idx = db.profiles.findIndex((p) => p.id === userId);
+    if (idx === -1) throw new Error('Profil tidak ditemukan.');
+    db.profiles[idx] = { ...db.profiles[idx], namaTampil: clean };
+    writeDb(db);
+
+    const activeSession = await this.getSession();
+    if (activeSession && activeSession.userId === userId) {
+      localStorage.setItem(
+        DEMO_SESSION_KEY,
+        JSON.stringify({ ...activeSession, namaTampil: clean })
+      );
+    }
+
+    return db.profiles[idx];
+  }
+
+  async createMemberAccount(input: CreateMemberInput): Promise<UserProfile> {
+    const activeSession = await this.getSession();
+    const db = readDb();
+    const configuredAdmins = getConfiguredAdminUsernames();
+    const isAdmin = Boolean(
+      activeSession &&
+        (configuredAdmins.length > 0
+          ? configuredAdmins.includes(activeSession.username.toLowerCase())
+          : db.profiles[0]?.id === activeSession.userId)
+    );
+
+    if (!isAdmin) {
+      throw new Error('Hanya akun admin yang dapat menambahkan user baru.');
+    }
+
+    const cleanUsername = normalizeUsernameInput(input.username);
+    if (!USERNAME_PATTERN.test(cleanUsername)) {
+      throw new Error(
+        'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
+      );
+    }
+    if (input.password.length < 10) {
+      throw new Error('Password minimal 10 karakter.');
+    }
+
+    const cleanDisplayName = (input.namaTampil ?? '').trim() || formatDefaultDisplayName(cleanUsername);
+    if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
+      throw new Error('Nama tampil harus antara 2 sampai 60 karakter.');
+    }
+
+    if (db.profiles.some((p) => p.username.toLowerCase() === cleanUsername)) {
+      throw new Error('Username sudah terdaftar di perangkat ini.');
+    }
+
+    const userId = makeId('user');
+    const credential = await hashLocalPassword(input.password);
+    const created: UserProfile = {
+      id: userId,
+      username: cleanUsername,
+      namaTampil: cleanDisplayName,
+      jamRingkasanPagi: '07:00',
+      pengingatAktif: true,
+      pengingatJadwalAktif: true
+    };
+    db.profiles.push(created);
+    db.credentials[userId] = credential;
+    writeDb(db);
+    return created;
   }
 
   async createSemester(input: {

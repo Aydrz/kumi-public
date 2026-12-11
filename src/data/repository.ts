@@ -12,12 +12,45 @@ import type {
   UserProfile
 } from '../types/domain';
 
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,24}$/;
+
+export function normalizeUsernameInput(raw: string): string {
+  const clean = raw.trim().toLowerCase();
+  if (clean.includes('@')) {
+    return clean.split('@')[0] ?? '';
+  }
+  return clean;
+}
+
+export function formatDefaultDisplayName(username: string): string {
+  const parts = normalizeUsernameInput(username)
+    .split(/[._-]+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'Anggota';
+  return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+}
+
+export function getConfiguredAdminUsernames(): string[] {
+  const raw = String(import.meta.env.VITE_ADMIN_USERNAMES ?? '').trim();
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((item: string) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export function usernameToInternalEmail(username: string): string {
   const clean = username.trim().toLowerCase();
   if (!clean) return '';
   if (clean.includes('@')) return clean;
   const domain = (import.meta.env.VITE_AUTH_EMAIL_DOMAIN?.trim() || 'kumi.local').replace(/^@+/, '');
   return `${clean}@${domain}`;
+}
+
+export interface CreateMemberInput {
+  username: string;
+  password: string;
+  namaTampil?: string;
 }
 
 export interface LocalAccountSummary {
@@ -55,6 +88,8 @@ export interface KumiRepository {
     userId: string,
     patch: Partial<Pick<UserProfile, 'jamRingkasanPagi' | 'pengingatAktif' | 'pengingatJadwalAktif'>>
   ): Promise<UserProfile>;
+  updateDisplayName(userId: string, namaTampil: string): Promise<UserProfile>;
+  createMemberAccount(input: CreateMemberInput): Promise<UserProfile>;
   createSemester(input: { nama: string; mulai: string; selesai: string; aktif: boolean }): Promise<Semester>;
   setActiveSemester(semesterId: string): Promise<void>;
   createCourse(input: CourseInput): Promise<{ course: Course; schedules: ClassSchedule[] }>;

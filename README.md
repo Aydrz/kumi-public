@@ -83,10 +83,11 @@ KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data
 - Manage multiple semesters with one active semester and archived previous terms.
 - Full CRUD for courses (name, class code, lecturer, 8 WCAG AA color tokens for light and dark themes) and multi-session weekly schedules.
 
-### 5. Account Security with Direct Session Sign-In
+### 5. Account Security, Profile Rename, and Admin User Provisioning
 - Account passwords require at least 10 characters (hashed locally with `PBKDF2-SHA256` and a random 16-byte salt in Local Demo Mode, or managed by Supabase Auth in Cloud Mode).
 - Signing in takes you directly to the workspace without an extra post-login PIN screen, and active sessions stay open across reloads until you sign out or the session expires.
-- Users can update their password or sign out at any time from Settings.
+- Every active account can rename its display name (`Ubah nama`) and update its password from Settings.
+- Workspace admins (configured via `VITE_ADMIN_USERNAMES` and Edge Function secret `ADMIN_USERNAMES`, or the first local account in Local Demo Mode) see a **Tambahkan User** button in Settings to provision new member accounts directly via the `admin-create-user` Edge Function.
 
 ### 6. JSON Backup, 30-Day Soft Delete, and Web Push PWA
 - **JSON Backup and Restore:** Strict schema validation (`src/core/backupSchema.ts`) with an automatic safety backup download before overwriting existing data.
@@ -141,9 +142,11 @@ KuMi uses a dual repository adapter (`src/data/supabaseAdapter.ts` and `src/data
 │   │   ├── 202611190001_init_kumi_schema.sql     # Core tables, RLS policies, and triggers
 │   │   ├── 202611190002_pg_cron_reminders.sql    # pg_cron + Vault schedule and 30-day cleanup
 │   │   └── 202611210001_per_user_task_completion.sql # Per-account completion table and RLS
-│   ├── functions/send-reminders/index.ts         # Scheduled Web Push Edge Function
+│   ├── functions/
+│   │   ├── admin-create-user/index.ts            # Admin-only Edge Function for adding workspace members
+│   │   └── send-reminders/index.ts               # Scheduled Web Push Edge Function
 │   └── seed_example.sql                          # Placeholder SQL template for profiles and sample courses
-└── tests/                                        # 4 unit and UI integration test suites
+└── tests/                                        # 5 unit and UI integration test suites
 ```
 
 ---
@@ -183,6 +186,7 @@ cp .env.example .env.local
 | `VITE_TIMEZONE` | Optional | `Asia/Jakarta` | IANA timezone (`Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, etc.). |
 | `VITE_TIMEZONE_LABEL` | Optional | *(auto)* | Short timezone label (auto-resolved for `WIB`/`WITA`/`WIT` and standard IANA zones). |
 | `VITE_AUTH_EMAIL_DOMAIN` | Optional | `kumi.local` | Internal email domain used when signing in with a bare username (without `@`). |
+| `VITE_ADMIN_USERNAMES` | Optional | *(empty)* | Comma-separated admin usernames allowed to view the Add User action in Cloud Mode (must match Edge Function secret `ADMIN_USERNAMES`). |
 
 ---
 
@@ -245,6 +249,7 @@ npm run build       # Production Vite build and PWA Service Worker bundle
 
 | Test Suite | Coverage |
 | :--- | :--- |
+| `tests/accountManagementUi.test.tsx` | Active account display-name renaming and admin-gated member provisioning via SettingsPage. |
 | `tests/appDate.test.ts` | UTC-to-IANA timezone round-trips (`WIB`/`WITA`/`WIT`), deadline grouping, calendar grids, and weekly schedule resolution. |
 | `tests/backupSchema.test.ts` | JSON v1 backup export/import validation, legacy compatibility, and stale-backup detection. |
 | `tests/localDemoAdapter.test.ts` | Zero-default local account registration and PBKDF2 sign-in, CRUD lifecycle, soft delete, and per-account completion. |

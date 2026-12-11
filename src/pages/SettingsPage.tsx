@@ -15,25 +15,34 @@ import { useApp } from '../context/AppContext';
 import {
   BellIcon,
   DownloadIcon,
+  EditIcon,
+  EyeIcon,
+  EyeOffIcon,
   LockIcon,
   MonitorIcon,
   MoonIcon,
+  PlusIcon,
   RotateCcwIcon,
   SunIcon,
   TrashIcon,
-  UploadIcon
+  UploadIcon,
+  UserIcon
 } from '../components/Icons';
 import { ModalSheet } from '../components/ModalSheet';
 
 export function SettingsPage() {
   const {
     session,
+    profiles,
     currentProfile,
+    canManageUsers,
     themePreference,
     setThemePreference,
     lastBackupAt,
     deletedTasks,
     updateNotificationPrefs,
+    updateDisplayName,
+    createMemberAccount,
     exportBackupJson,
     restoreBackupJson,
     restoreDeletedTask,
@@ -56,6 +65,20 @@ export function SettingsPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
+
+  const [renameModalOpen, setRenameModalOpen] = useState(false);
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [renameError, setRenameError] = useState('');
+  const [renameBusy, setRenameBusy] = useState(false);
+
+  const [addUserModalOpen, setAddUserModalOpen] = useState(false);
+  const [newUserUsername, setNewUserUsername] = useState('');
+  const [newUserDisplayName, setNewUserDisplayName] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserConfirmPassword, setNewUserConfirmPassword] = useState('');
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
+  const [addUserError, setAddUserError] = useState('');
+  const [addUserBusy, setAddUserBusy] = useState(false);
 
   useEffect(() => {
     void getActivePushEndpoint().then(setPushEndpoint);
@@ -146,6 +169,78 @@ export function SettingsPage() {
     }
   }
 
+  function openRenameModal() {
+    setDisplayNameDraft(session?.namaTampil ?? '');
+    setRenameError('');
+    setRenameModalOpen(true);
+  }
+
+  async function handleRenameSubmit(e: FormEvent) {
+    e.preventDefault();
+    const clean = displayNameDraft.trim();
+    if (clean.length < 2) {
+      setRenameError('Nama tampil minimal 2 karakter.');
+      return;
+    }
+    if (clean.length > 60) {
+      setRenameError('Nama tampil maksimal 60 karakter.');
+      return;
+    }
+    setRenameBusy(true);
+    setRenameError('');
+    try {
+      await updateDisplayName(clean);
+      setRenameModalOpen(false);
+    } catch (err) {
+      setRenameError(err instanceof Error ? err.message : 'Gagal mengganti nama akun.');
+    } finally {
+      setRenameBusy(false);
+    }
+  }
+
+  function openAddUserModal() {
+    setNewUserUsername('');
+    setNewUserDisplayName('');
+    setNewUserPassword('');
+    setNewUserConfirmPassword('');
+    setShowNewUserPassword(false);
+    setAddUserError('');
+    setAddUserModalOpen(true);
+  }
+
+  async function handleAddUserSubmit(e: FormEvent) {
+    e.preventDefault();
+    const cleanUsername = newUserUsername.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,24}$/.test(cleanUsername)) {
+      setAddUserError(
+        'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
+      );
+      return;
+    }
+    if (newUserPassword.length < 10) {
+      setAddUserError('Password minimal 10 karakter.');
+      return;
+    }
+    if (newUserPassword !== newUserConfirmPassword) {
+      setAddUserError('Konfirmasi password belum cocok.');
+      return;
+    }
+    setAddUserBusy(true);
+    setAddUserError('');
+    try {
+      await createMemberAccount({
+        username: cleanUsername,
+        namaTampil: newUserDisplayName.trim() || undefined,
+        password: newUserPassword
+      });
+      setAddUserModalOpen(false);
+    } catch (err) {
+      setAddUserError(err instanceof Error ? err.message : 'Gagal menambahkan user baru.');
+    } finally {
+      setAddUserBusy(false);
+    }
+  }
+
   const themeOptions: Array<{
     value: ThemePreference;
     label: string;
@@ -168,13 +263,80 @@ export function SettingsPage() {
       </div>
 
       {/* Account Overview */}
-      <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <div>
-          <p className="text-[0.75rem] text-[var(--text-muted)]">Akun aktif</p>
-          <h2 className="kumi-display text-[1.125rem] font-semibold text-[var(--text-primary)]">
-            {session?.namaTampil ?? '-'} ({session?.username ?? '-'})
-          </h2>
+      <section className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[0.75rem] text-[var(--text-muted)]">Akun aktif</p>
+            <h2
+              data-testid="settings-active-account"
+              className="kumi-display text-[1.125rem] font-semibold text-[var(--text-primary)] truncate"
+            >
+              {session?.namaTampil ?? '-'} ({session?.username ?? '-'})
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={openRenameModal}
+            data-testid="settings-rename-btn"
+            className="kumi-pressable inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-[0.8125rem] font-semibold text-[var(--text-primary)] cursor-pointer"
+          >
+            <EditIcon size={16} />
+            <span>Ubah nama</span>
+          </button>
         </div>
+
+        {canManageUsers && (
+          <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <UserIcon size={17} />
+                <h3 className="kumi-display text-[0.9375rem] font-semibold text-[var(--text-primary)]">
+                  Kelola Anggota
+                </h3>
+                <span className="kumi-tabular text-[0.75rem] text-[var(--text-muted)]">
+                  ({profiles.length} akun)
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={openAddUserModal}
+                data-testid="settings-add-user-btn"
+                className="kumi-pressable inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--cta-bg)] px-5 py-2 text-[0.8125rem] font-semibold text-[var(--cta-fg)] cursor-pointer"
+              >
+                <PlusIcon size={16} />
+                <span>Tambahkan User</span>
+              </button>
+            </div>
+
+            {profiles.length > 0 && (
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {profiles.map((member) => (
+                  <li
+                    key={member.id}
+                    data-testid={`member-item-${member.username}`}
+                    className="flex items-center justify-between gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[0.84375rem] font-semibold text-[var(--text-primary)]">
+                        {member.namaTampil}
+                      </p>
+                      <p className="truncate text-[0.75rem] text-[var(--text-muted)]">
+                        @{member.username}
+                      </p>
+                    </div>
+                    {member.id === session?.userId && (
+                      <span className="shrink-0 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[0.6875rem] font-semibold text-[var(--accent)]">
+                        Kamu
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Appearance */}
@@ -541,6 +703,181 @@ export function SettingsPage() {
           </div>
         </form>
       </ModalSheet>
+
+      {/* Rename Active Account Modal */}
+      <ModalSheet
+        open={renameModalOpen}
+        onClose={() => setRenameModalOpen(false)}
+        title="Ubah Nama Akun"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleRenameSubmit} className="space-y-4">
+          {renameError && (
+            <div
+              role="alert"
+              data-testid="rename-error"
+              className="rounded-[12px] border border-[var(--danger)] bg-[var(--danger-bg)] px-4 py-2.5 text-[0.8125rem] font-semibold text-[var(--danger)]"
+            >
+              {renameError}
+            </div>
+          )}
+
+          <p className="text-[0.8125rem] text-[var(--text-muted)]">
+            Username login tetap{' '}
+            <span className="font-semibold text-[var(--text-primary)]">{session?.username ?? '-'}</span>.
+            Perubahan ini memperbarui nama tampil di beranda, daftar tugas, dan detail selesai.
+          </p>
+
+          <div>
+            <label htmlFor="rename-display-name" className="block text-[0.8125rem] font-semibold">
+              Nama tampil
+            </label>
+            <input
+              id="rename-display-name"
+              type="text"
+              maxLength={60}
+              value={displayNameDraft}
+              onChange={(e) => setDisplayNameDraft(e.target.value)}
+              placeholder="Masukkan nama tampil"
+              data-testid="rename-display-name-input"
+              className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setRenameModalOpen(false)}
+              className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={renameBusy}
+              data-testid="rename-submit-btn"
+              className="kumi-pressable min-h-[44px] rounded-full bg-[var(--cta-bg)] px-6 py-2 text-[0.84375rem] font-semibold text-[var(--cta-fg)] cursor-pointer disabled:opacity-60"
+            >
+              {renameBusy ? 'Menyimpan...' : 'Simpan nama'}
+            </button>
+          </div>
+        </form>
+      </ModalSheet>
+
+      {/* Admin Add User Modal */}
+      {canManageUsers && (
+        <ModalSheet
+          open={addUserModalOpen}
+          onClose={() => setAddUserModalOpen(false)}
+          title="Tambahkan User"
+          maxWidthClass="max-w-md"
+        >
+          <form onSubmit={handleAddUserSubmit} className="space-y-4">
+            {addUserError && (
+              <div
+                role="alert"
+                data-testid="add-user-error"
+                className="rounded-[12px] border border-[var(--danger)] bg-[var(--danger-bg)] px-4 py-2.5 text-[0.8125rem] font-semibold text-[var(--danger)]"
+              >
+                {addUserError}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="add-user-username" className="block text-[0.8125rem] font-semibold">
+                Username
+              </label>
+              <input
+                id="add-user-username"
+                type="text"
+                autoCapitalize="none"
+                autoComplete="off"
+                value={newUserUsername}
+                onChange={(e) => setNewUserUsername(e.target.value)}
+                placeholder="Contoh: budi (huruf kecil, 3-24 karakter)"
+                data-testid="add-user-username-input"
+                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="add-user-display-name" className="block text-[0.8125rem] font-semibold">
+                Nama tampil (opsional)
+              </label>
+              <input
+                id="add-user-display-name"
+                type="text"
+                maxLength={60}
+                value={newUserDisplayName}
+                onChange={(e) => setNewUserDisplayName(e.target.value)}
+                placeholder="Kosongkan untuk otomatis dari username"
+                data-testid="add-user-name-input"
+                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="add-user-password" className="block text-[0.8125rem] font-semibold">
+                Password (minimal 10 karakter)
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="add-user-password"
+                  type={showNewUserPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                  placeholder="Minimal 10 karakter"
+                  data-testid="add-user-password-input"
+                  className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] py-2 pr-12 pl-3.5 text-[0.84375rem] text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewUserPassword((prev) => !prev)}
+                  aria-label={showNewUserPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] absolute top-1/2 right-1 -translate-y-1/2 cursor-pointer"
+                >
+                  {showNewUserPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="add-user-confirm-password" className="block text-[0.8125rem] font-semibold">
+                Ulangi password
+              </label>
+              <input
+                id="add-user-confirm-password"
+                type={showNewUserPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={newUserConfirmPassword}
+                onChange={(e) => setNewUserConfirmPassword(e.target.value)}
+                placeholder="Ketik ulang password"
+                data-testid="add-user-confirm-password-input"
+                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAddUserModalOpen(false)}
+                className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={addUserBusy}
+                data-testid="add-user-submit-btn"
+                className="kumi-pressable min-h-[44px] rounded-full bg-[var(--cta-bg)] px-6 py-2 text-[0.84375rem] font-semibold text-[var(--cta-fg)] cursor-pointer disabled:opacity-60"
+              >
+                {addUserBusy ? 'Menambahkan...' : 'Tambahkan User'}
+              </button>
+            </div>
+          </form>
+        </ModalSheet>
+      )}
     </div>
   );
 }

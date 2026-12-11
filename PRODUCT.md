@@ -20,7 +20,7 @@
 - **Jadwal:** Kartu jadwal kuliah terdekat dan daftar jadwal mingguan lengkap (`Senin` sampai `Minggu`) untuk semester aktif.
 - **Kalender:** Tampilan Bulan dan Minggu, titik berwarna per mata kuliah untuk deadline tugas dan jadwal kuliah rutin, serta panel detail tanggal yang diketuk.
 - **Kuliah:** Manajemen semester (satu semester aktif, semester lama bisa diarsipkan), CRUD mata kuliah (nama, kode/kelas, dosen, 8 pilihan warna label), jadwal kuliah mingguan multi-sesi, dan halaman detail per mata kuliah.
-- **Pengaturan:** Tema (`Terang`, `Gelap`, `Sistem`), pengingat Web Push dan jam ringkasan pagi, panduan pemasangan ke layar utama iPhone/iPad, Simpan & Pulihkan cadangan JSON (dengan cadangan pengaman otomatis sebelum menimpa data), daftar `Baru Dihapus` (soft delete 30 hari), Ganti password, dan Keluar.
+- **Pengaturan:** Tema (`Terang`, `Gelap`, `Sistem`), ubah nama tampil akun aktif, tombol `Tambahkan User` khusus akun admin (`VITE_ADMIN_USERNAMES` / `ADMIN_USERNAMES`, atau akun pertama pada Mode Demo Lokal), pengingat Web Push dan jam ringkasan pagi, panduan pemasangan ke layar utama iPhone/iPad, Simpan & Pulihkan cadangan JSON (dengan cadangan pengaman otomatis sebelum menimpa data), daftar `Baru Dihapus` (soft delete 30 hari), Ganti password, dan Keluar.
 
 ## Zona Waktu & Ketahanan
 - Semua tanggal disimpan sebagai UTC (`timestamptz`), lalu dihitung dan ditampilkan konsisten pada zona waktu IANA yang diatur melalui `VITE_TIMEZONE` (default `Asia/Jakarta` / WIB, dapat diubah ke `Asia/Makassar` / WITA, `Asia/Jayapura` / WIT, atau zona lain).

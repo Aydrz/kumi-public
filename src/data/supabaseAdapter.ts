@@ -19,7 +19,15 @@ import type {
 } from '../types/domain';
 import { createBackupPayload } from '../core/backupSchema';
 import { LocalDemoAdapter } from './localDemoAdapter';
-import { usernameToInternalEmail, type KumiRepository, type SnapshotData } from './repository';
+import {
+  USERNAME_PATTERN,
+  formatDefaultDisplayName,
+  normalizeUsernameInput,
+  usernameToInternalEmail,
+  type CreateMemberInput,
+  type KumiRepository,
+  type SnapshotData
+} from './repository';
 
 interface ProfileDbRow {
   id: string;
@@ -383,6 +391,77 @@ export class SupabaseAdapter implements KumiRepository {
 
     if (error || !data) throw new Error(error?.message ?? 'Gagal memperbarui pengaturan.');
     return mapProfile(data as ProfileDbRow);
+  }
+
+  async updateDisplayName(userId: string, namaTampil: string): Promise<UserProfile> {
+    const clean = namaTampil.trim();
+    if (clean.length < 2) {
+      throw new Error('Nama tampil minimal 2 karakter.');
+    }
+    if (clean.length > 60) {
+      throw new Error('Nama tampil maksimal 60 karakter.');
+    }
+
+    const { data, error } = await this.client
+      .from('profiles')
+      .update({ nama_tampil: clean })
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error || !data) throw new Error(error?.message ?? 'Gagal memperbarui nama akun.');
+    const mapped = mapProfile(data as ProfileDbRow);
+    writeCachedProfile({
+      userId: mapped.id,
+      username: mapped.username,
+      namaTampil: mapped.namaTampil
+    });
+    return mapped;
+  }
+
+  async createMemberAccount(input: CreateMemberInput): Promise<UserProfile> {
+    const cleanUsername = normalizeUsernameInput(input.username);
+    if (!USERNAME_PATTERN.test(cleanUsername)) {
+      throw new Error(
+        'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
+      );
+    }
+    if (input.password.length < 10) {
+      throw new Error('Password minimal 10 karakter.');
+    }
+
+    const cleanDisplayName = (input.namaTampil ?? '').trim() || formatDefaultDisplayName(cleanUsername);
+    if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
+      throw new Error('Nama tampil harus antara 2 sampai 60 karakter.');
+    }
+
+    const { data, error } = await this.client.functions.invoke('admin-create-user', {
+      body: {
+        username: cleanUsername,
+        password: input.password,
+        namaTampil: cleanDisplayName
+      }
+    });
+
+    if (error) {
+      let message = error.message || 'Gagal menambahkan user baru.';
+      const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
+      if (ctx && typeof ctx.json === 'function') {
+        try {
+          const parsed = await ctx.json();
+          if (parsed?.error) message = parsed.error;
+        } catch {
+          // Keep default error message.
+        }
+      }
+      throw new Error(message);
+    }
+
+    const profileRow = (data as { profile?: ProfileDbRow } | null)?.profile;
+    if (!profileRow) {
+      throw new Error('Respons server tidak menyertakan profil user baru.');
+    }
+    return mapProfile(profileRow);
   }
 
   async createSemester(input: {
