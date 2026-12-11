@@ -15,15 +15,15 @@ import type {
 import { addDaysToDateKey, localInputToUtcIso, toAppDateParts } from '../core/appDate';
 import { createBackupPayload } from '../core/backupSchema';
 import {
-  USERNAME_PATTERN,
-  formatDefaultDisplayName,
   getConfiguredAdminUsernames,
-  normalizeUsernameInput,
+  validateCreateMemberInput,
+  validateUpdateMemberInput,
   type CreateMemberInput,
   type KumiRepository,
   type LocalAccountRegistrationInput,
   type LocalAccountSummary,
-  type SnapshotData
+  type SnapshotData,
+  type UpdateMemberInput
 } from './repository';
 
 const DEMO_DB_KEY = 'kumi_public_demo_db_v1';
@@ -526,7 +526,7 @@ export class LocalDemoAdapter implements KumiRepository {
     return db.profiles[idx];
   }
 
-  async createMemberAccount(input: CreateMemberInput): Promise<UserProfile> {
+  private async assertLocalAdmin(): Promise<{ session: AppSession; db: DemoDbState }> {
     const activeSession = await this.getSession();
     const db = readDb();
     const configuredAdmins = getConfiguredAdminUsernames();
@@ -536,36 +536,26 @@ export class LocalDemoAdapter implements KumiRepository {
           ? configuredAdmins.includes(activeSession.username.toLowerCase())
           : db.profiles[0]?.id === activeSession.userId)
     );
-
-    if (!isAdmin) {
-      throw new Error('Hanya akun admin yang dapat menambahkan user baru.');
+    if (!activeSession || !isAdmin) {
+      throw new Error('Hanya akun admin yang dapat mengelola user.');
     }
+    return { session: activeSession, db };
+  }
 
-    const cleanUsername = normalizeUsernameInput(input.username);
-    if (!USERNAME_PATTERN.test(cleanUsername)) {
-      throw new Error(
-        'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
-      );
-    }
-    if (input.password.length < 10) {
-      throw new Error('Password minimal 10 karakter.');
-    }
+  async createMemberAccount(input: CreateMemberInput): Promise<UserProfile> {
+    const { db } = await this.assertLocalAdmin();
+    const validated = validateCreateMemberInput(input);
 
-    const cleanDisplayName = (input.namaTampil ?? '').trim() || formatDefaultDisplayName(cleanUsername);
-    if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
-      throw new Error('Nama tampil harus antara 2 sampai 60 karakter.');
-    }
-
-    if (db.profiles.some((p) => p.username.toLowerCase() === cleanUsername)) {
+    if (db.profiles.some((p) => p.username.toLowerCase() === validated.username)) {
       throw new Error('Username sudah terdaftar di perangkat ini.');
     }
 
     const userId = makeId('user');
-    const credential = await hashLocalPassword(input.password);
+    const credential = await hashLocalPassword(validated.password);
     const created: UserProfile = {
       id: userId,
-      username: cleanUsername,
-      namaTampil: cleanDisplayName,
+      username: validated.username,
+      namaTampil: validated.namaTampil,
       jamRingkasanPagi: '07:00',
       pengingatAktif: true,
       pengingatJadwalAktif: true
@@ -574,6 +564,83 @@ export class LocalDemoAdapter implements KumiRepository {
     db.credentials[userId] = credential;
     writeDb(db);
     return created;
+  }
+
+  async updateMemberAccount(input: UpdateMemberInput): Promise<UserProfile> {
+    const { session: activeSession, db } = await this.assertLocalAdmin();
+    const validated = validateUpdateMemberInput(input);
+
+    const idx = db.profiles.findIndex((p) => p.id === validated.userId);
+    if (idx === -1) {
+      throw new Error('User tidak ditemukan.');
+    }
+
+    const configuredAdmins = getConfiguredAdminUsernames();
+    if (
+      validated.userId === activeSession.userId &&
+      configuredAdmins.length > 0 &&
+      !configuredAdmins.includes(validated.username)
+    ) {
+      throw new Error('Username akun admin aktif tidak dapat diubah keluar dari daftar admin.');
+    }
+
+    const current = db.profiles[idx];
+    if (
+      validated.username !== current.username.toLowerCase() &&
+      db.profiles.some(
+        (p) => p.id !== validated.userId && p.username.toLowerCase() === validated.username
+      )
+    ) {
+      throw new Error('Username sudah dipakai user lain.');
+    }
+
+    const updated: UserProfile = {
+      ...current,
+      username: validated.username,
+      namaTampil: validated.namaTampil
+    };
+    db.profiles[idx] = updated;
+
+    if (validated.password !== undefined) {
+      db.credentials[validated.userId] = await hashLocalPassword(validated.password);
+    }
+    writeDb(db);
+
+    if (activeSession.userId === updated.id) {
+      localStorage.setItem(
+        DEMO_SESSION_KEY,
+        JSON.stringify({
+          ...activeSession,
+          username: updated.username,
+          namaTampil: updated.namaTampil
+        })
+      );
+    }
+
+    return updated;
+  }
+
+  async deleteMemberAccount(userId: string): Promise<void> {
+    const { session: activeSession, db } = await this.assertLocalAdmin();
+    if (userId === activeSession.userId) {
+      throw new Error('Tidak dapat menghapus akun yang sedang aktif.');
+    }
+
+    const exists = db.profiles.some((p) => p.id === userId);
+    if (!exists) {
+      throw new Error('User tidak ditemukan.');
+    }
+
+    db.profiles = db.profiles.filter((p) => p.id !== userId);
+    delete db.credentials[userId];
+    db.taskCompletions = db.taskCompletions.filter((c) => c.userId !== userId);
+    db.pushSubscriptions = db.pushSubscriptions.filter((s) => s.userId !== userId);
+    db.tasks = db.tasks.map((t) => ({
+      ...t,
+      dibuatOleh: t.dibuatOleh === userId ? null : t.dibuatOleh,
+      diubahOleh: t.diubahOleh === userId ? null : t.diubahOleh
+    }));
+    writeDb(db);
   }
 
   async createSemester(input: {

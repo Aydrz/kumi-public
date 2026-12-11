@@ -20,13 +20,13 @@ import type {
 import { createBackupPayload } from '../core/backupSchema';
 import { LocalDemoAdapter } from './localDemoAdapter';
 import {
-  USERNAME_PATTERN,
-  formatDefaultDisplayName,
-  normalizeUsernameInput,
   usernameToInternalEmail,
+  validateCreateMemberInput,
+  validateUpdateMemberInput,
   type CreateMemberInput,
   type KumiRepository,
-  type SnapshotData
+  type SnapshotData,
+  type UpdateMemberInput
 } from './repository';
 
 interface ProfileDbRow {
@@ -419,32 +419,13 @@ export class SupabaseAdapter implements KumiRepository {
     return mapped;
   }
 
-  async createMemberAccount(input: CreateMemberInput): Promise<UserProfile> {
-    const cleanUsername = normalizeUsernameInput(input.username);
-    if (!USERNAME_PATTERN.test(cleanUsername)) {
-      throw new Error(
-        'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
-      );
-    }
-    if (input.password.length < 10) {
-      throw new Error('Password minimal 10 karakter.');
-    }
-
-    const cleanDisplayName = (input.namaTampil ?? '').trim() || formatDefaultDisplayName(cleanUsername);
-    if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
-      throw new Error('Nama tampil harus antara 2 sampai 60 karakter.');
-    }
-
-    const { data, error } = await this.client.functions.invoke('admin-create-user', {
-      body: {
-        username: cleanUsername,
-        password: input.password,
-        namaTampil: cleanDisplayName
-      }
-    });
-
+  private async invokeAdminUserFunction<TResponse>(
+    body: Record<string, unknown>,
+    fallbackError: string
+  ): Promise<TResponse> {
+    const { data, error } = await this.client.functions.invoke('admin-create-user', { body });
     if (error) {
-      let message = error.message || 'Gagal menambahkan user baru.';
+      let message = error.message || fallbackError;
       const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
       if (ctx && typeof ctx.json === 'function') {
         try {
@@ -456,12 +437,62 @@ export class SupabaseAdapter implements KumiRepository {
       }
       throw new Error(message);
     }
+    return data as TResponse;
+  }
 
-    const profileRow = (data as { profile?: ProfileDbRow } | null)?.profile;
-    if (!profileRow) {
+  async createMemberAccount(input: CreateMemberInput): Promise<UserProfile> {
+    const validated = validateCreateMemberInput(input);
+    const data = await this.invokeAdminUserFunction<{ profile?: ProfileDbRow }>(
+      {
+        action: 'create',
+        username: validated.username,
+        password: validated.password,
+        namaTampil: validated.namaTampil
+      },
+      'Gagal menambahkan user baru.'
+    );
+    if (!data?.profile) {
       throw new Error('Respons server tidak menyertakan profil user baru.');
     }
-    return mapProfile(profileRow);
+    return mapProfile(data.profile);
+  }
+
+  async updateMemberAccount(input: UpdateMemberInput): Promise<UserProfile> {
+    const validated = validateUpdateMemberInput(input);
+    const data = await this.invokeAdminUserFunction<{ profile?: ProfileDbRow }>(
+      {
+        action: 'update',
+        userId: validated.userId,
+        username: validated.username,
+        namaTampil: validated.namaTampil,
+        password: validated.password
+      },
+      'Gagal memperbarui data user.'
+    );
+    if (!data?.profile) {
+      throw new Error('Respons server tidak menyertakan profil user yang diperbarui.');
+    }
+    const mapped = mapProfile(data.profile);
+    if (readCachedProfile(mapped.id)) {
+      writeCachedProfile({
+        userId: mapped.id,
+        username: mapped.username,
+        namaTampil: mapped.namaTampil
+      });
+    }
+    return mapped;
+  }
+
+  async deleteMemberAccount(userId: string): Promise<void> {
+    const cleanId = userId.trim();
+    if (!cleanId) throw new Error('ID user wajib diisi.');
+    await this.invokeAdminUserFunction<{ deletedUserId?: string }>(
+      {
+        action: 'delete',
+        userId: cleanId
+      },
+      'Gagal menghapus user.'
+    );
   }
 
   async createSemester(input: {

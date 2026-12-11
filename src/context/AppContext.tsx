@@ -34,7 +34,8 @@ import {
   getConfiguredAdminUsernames,
   type CreateMemberInput,
   type LocalAccountRegistrationInput,
-  type LocalAccountSummary
+  type LocalAccountSummary,
+  type UpdateMemberInput
 } from '../data/repository';
 import { createRepository } from '../data/supabaseAdapter';
 import type { ToastItem } from '../components/ToastViewport';
@@ -90,6 +91,8 @@ interface AppContextValue {
   changePassword: (newPassword: string) => Promise<void>;
   updateDisplayName: (namaTampil: string) => Promise<void>;
   createMemberAccount: (input: CreateMemberInput) => Promise<UserProfile>;
+  updateMemberAccount: (input: UpdateMemberInput) => Promise<UserProfile>;
+  deleteMemberAccount: (userId: string) => Promise<void>;
   updateNotificationPrefs: (
     patch: Partial<Pick<UserProfile, 'jamRingkasanPagi' | 'pengingatAktif' | 'pengingatJadwalAktif'>>
   ) => Promise<void>;
@@ -324,7 +327,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const createMemberAccount = useCallback(
     async (input: CreateMemberInput): Promise<UserProfile> => {
       if (!session || !canManageUsers) {
-        throw new Error('Hanya akun admin yang dapat menambahkan user baru.');
+        throw new Error('Hanya akun admin yang dapat mengelola user.');
       }
       const created = await repo.createMemberAccount(input);
       setProfiles((prev) => [...prev.filter((p) => p.id !== created.id), created]);
@@ -332,6 +335,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return created;
     },
     [repo, session, canManageUsers, pushToast]
+  );
+
+  const updateMemberAccount = useCallback(
+    async (input: UpdateMemberInput): Promise<UserProfile> => {
+      if (!session || !canManageUsers) {
+        throw new Error('Hanya akun admin yang dapat mengelola user.');
+      }
+      const updated = await repo.updateMemberAccount(input);
+      setProfiles((prev) =>
+        prev.some((p) => p.id === updated.id)
+          ? prev.map((p) => (p.id === updated.id ? updated : p))
+          : [...prev, updated]
+      );
+      if (updated.id === session.userId) {
+        setSession((prev) =>
+          prev ? { ...prev, username: updated.username, namaTampil: updated.namaTampil } : prev
+        );
+      }
+      pushToast({ message: `User "${updated.username}" berhasil diperbarui.` });
+      return updated;
+    },
+    [repo, session, canManageUsers, pushToast]
+  );
+
+  const deleteMemberAccount = useCallback(
+    async (userId: string): Promise<void> => {
+      if (!session || !canManageUsers) {
+        throw new Error('Hanya akun admin yang dapat menghapus user.');
+      }
+      const targetName = profiles.find((p) => p.id === userId)?.username ?? 'user';
+      await repo.deleteMemberAccount(userId);
+      setProfiles((prev) => prev.filter((p) => p.id !== userId));
+      setTaskCompletions((prev) => prev.filter((c) => c.userId !== userId));
+      setAllTasks((prev) =>
+        prev.map((t) => ({
+          ...t,
+          dibuatOleh: t.dibuatOleh === userId ? null : t.dibuatOleh,
+          diubahOleh: t.diubahOleh === userId ? null : t.diubahOleh
+        }))
+      );
+      pushToast({ message: `User "${targetName}" berhasil dihapus.` });
+    },
+    [repo, session, canManageUsers, profiles, pushToast]
   );
 
   const updateNotificationPrefs = useCallback(
@@ -712,6 +758,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     changePassword,
     updateDisplayName,
     createMemberAccount,
+    updateMemberAccount,
+    deleteMemberAccount,
     updateNotificationPrefs,
     createSemester,
     setActiveSemesterById,

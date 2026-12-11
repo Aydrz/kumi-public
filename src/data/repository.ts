@@ -53,6 +53,70 @@ export interface CreateMemberInput {
   namaTampil?: string;
 }
 
+export interface UpdateMemberInput {
+  userId: string;
+  username: string;
+  namaTampil: string;
+  password?: string;
+}
+
+export function validateCreateMemberInput(input: CreateMemberInput): {
+  username: string;
+  namaTampil: string;
+  password: string;
+} {
+  const cleanUsername = normalizeUsernameInput(input.username);
+  if (!USERNAME_PATTERN.test(cleanUsername)) {
+    throw new Error(
+      'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
+    );
+  }
+  if (input.password.length < 10) {
+    throw new Error('Password minimal 10 karakter.');
+  }
+  const cleanDisplayName = (input.namaTampil ?? '').trim() || formatDefaultDisplayName(cleanUsername);
+  if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
+    throw new Error('Nama tampil harus antara 2 sampai 60 karakter.');
+  }
+  return {
+    username: cleanUsername,
+    namaTampil: cleanDisplayName,
+    password: input.password
+  };
+}
+
+export function validateUpdateMemberInput(input: UpdateMemberInput): {
+  userId: string;
+  username: string;
+  namaTampil: string;
+  password?: string;
+} {
+  const cleanId = input.userId.trim();
+  if (!cleanId) {
+    throw new Error('ID user wajib diisi.');
+  }
+  const cleanUsername = normalizeUsernameInput(input.username);
+  if (!USERNAME_PATTERN.test(cleanUsername)) {
+    throw new Error(
+      'Username harus 3 sampai 24 karakter (huruf kecil, angka, titik, garis bawah, atau strip).'
+    );
+  }
+  const cleanDisplayName = input.namaTampil.trim();
+  if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
+    throw new Error('Nama tampil harus antara 2 sampai 60 karakter.');
+  }
+  const password = input.password && input.password.length > 0 ? input.password : undefined;
+  if (password !== undefined && password.length < 10) {
+    throw new Error('Password baru minimal 10 karakter.');
+  }
+  return {
+    userId: cleanId,
+    username: cleanUsername,
+    namaTampil: cleanDisplayName,
+    password
+  };
+}
+
 export interface LocalAccountSummary {
   id: string;
   username: string;
@@ -90,6 +154,8 @@ export interface KumiRepository {
   ): Promise<UserProfile>;
   updateDisplayName(userId: string, namaTampil: string): Promise<UserProfile>;
   createMemberAccount(input: CreateMemberInput): Promise<UserProfile>;
+  updateMemberAccount(input: UpdateMemberInput): Promise<UserProfile>;
+  deleteMemberAccount(userId: string): Promise<void>;
   createSemester(input: { nama: string; mulai: string; selesai: string; aktif: boolean }): Promise<Semester>;
   setActiveSemester(semesterId: string): Promise<void>;
   createCourse(input: CourseInput): Promise<{ course: Course; schedules: ClassSchedule[] }>;

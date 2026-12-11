@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { BackupPayload, ThemePreference } from '../types/domain';
+import type { BackupPayload, ThemePreference, UserProfile } from '../types/domain';
+import { getConfiguredAdminUsernames } from '../data/repository';
 import { parseAndValidateBackup } from '../core/backupSchema';
 import { daysUntilPermanentDelete, formatAppDateTime, getAppTimezoneLabel } from '../core/appDate';
 import {
@@ -43,6 +44,8 @@ export function SettingsPage() {
     updateNotificationPrefs,
     updateDisplayName,
     createMemberAccount,
+    updateMemberAccount,
+    deleteMemberAccount,
     exportBackupJson,
     restoreBackupJson,
     restoreDeletedTask,
@@ -72,6 +75,7 @@ export function SettingsPage() {
   const [renameBusy, setRenameBusy] = useState(false);
 
   const [addUserModalOpen, setAddUserModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<UserProfile | null>(null);
   const [newUserUsername, setNewUserUsername] = useState('');
   const [newUserDisplayName, setNewUserDisplayName] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
@@ -79,6 +83,9 @@ export function SettingsPage() {
   const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [addUserError, setAddUserError] = useState('');
   const [addUserBusy, setAddUserBusy] = useState(false);
+  const [confirmDeleteMember, setConfirmDeleteMember] = useState<UserProfile | null>(null);
+  const [deleteUserError, setDeleteUserError] = useState('');
+  const [deleteUserBusy, setDeleteUserBusy] = useState(false);
 
   useEffect(() => {
     void getActivePushEndpoint().then(setPushEndpoint);
@@ -198,9 +205,27 @@ export function SettingsPage() {
     }
   }
 
+  const configuredAdmins = getConfiguredAdminUsernames();
+  const isSingleConfiguredSelfAdmin =
+    Boolean(editingMember) &&
+    editingMember?.id === session?.userId &&
+    configuredAdmins.length === 1;
+
   function openAddUserModal() {
+    setEditingMember(null);
     setNewUserUsername('');
     setNewUserDisplayName('');
+    setNewUserPassword('');
+    setNewUserConfirmPassword('');
+    setShowNewUserPassword(false);
+    setAddUserError('');
+    setAddUserModalOpen(true);
+  }
+
+  function openEditUserModal(member: UserProfile) {
+    setEditingMember(member);
+    setNewUserUsername(member.username);
+    setNewUserDisplayName(member.namaTampil);
     setNewUserPassword('');
     setNewUserConfirmPassword('');
     setShowNewUserPassword(false);
@@ -217,6 +242,42 @@ export function SettingsPage() {
       );
       return;
     }
+
+    if (editingMember) {
+      const cleanDisplayName = newUserDisplayName.trim();
+      if (cleanDisplayName.length < 2 || cleanDisplayName.length > 60) {
+        setAddUserError('Nama tampil harus 2 sampai 60 karakter.');
+        return;
+      }
+      if (newUserPassword.length > 0) {
+        if (newUserPassword.length < 10) {
+          setAddUserError('Password baru minimal 10 karakter.');
+          return;
+        }
+        if (newUserPassword !== newUserConfirmPassword) {
+          setAddUserError('Konfirmasi password belum cocok.');
+          return;
+        }
+      }
+      setAddUserBusy(true);
+      setAddUserError('');
+      try {
+        await updateMemberAccount({
+          userId: editingMember.id,
+          username: cleanUsername,
+          namaTampil: cleanDisplayName,
+          password: newUserPassword || undefined
+        });
+        setAddUserModalOpen(false);
+        setEditingMember(null);
+      } catch (err) {
+        setAddUserError(err instanceof Error ? err.message : 'Gagal memperbarui data user.');
+      } finally {
+        setAddUserBusy(false);
+      }
+      return;
+    }
+
     if (newUserPassword.length < 10) {
       setAddUserError('Password minimal 10 karakter.');
       return;
@@ -238,6 +299,20 @@ export function SettingsPage() {
       setAddUserError(err instanceof Error ? err.message : 'Gagal menambahkan user baru.');
     } finally {
       setAddUserBusy(false);
+    }
+  }
+
+  async function handleConfirmDeleteUser() {
+    if (!confirmDeleteMember) return;
+    setDeleteUserBusy(true);
+    setDeleteUserError('');
+    try {
+      await deleteMemberAccount(confirmDeleteMember.id);
+      setConfirmDeleteMember(null);
+    } catch (err) {
+      setDeleteUserError(err instanceof Error ? err.message : 'Gagal menghapus user.');
+    } finally {
+      setDeleteUserBusy(false);
     }
   }
 
@@ -312,27 +387,58 @@ export function SettingsPage() {
 
             {profiles.length > 0 && (
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {profiles.map((member) => (
-                  <li
-                    key={member.id}
-                    data-testid={`member-item-${member.username}`}
-                    className="flex items-center justify-between gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[0.84375rem] font-semibold text-[var(--text-primary)]">
-                        {member.namaTampil}
-                      </p>
-                      <p className="truncate text-[0.75rem] text-[var(--text-muted)]">
-                        @{member.username}
-                      </p>
-                    </div>
-                    {member.id === session?.userId && (
-                      <span className="shrink-0 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[0.6875rem] font-semibold text-[var(--accent)]">
-                        Kamu
-                      </span>
-                    )}
-                  </li>
-                ))}
+                {profiles.map((member) => {
+                  const isSelf = member.id === session?.userId;
+                  const canDeleteMember = !isSelf;
+                  return (
+                    <li
+                      key={member.id}
+                      data-testid={`member-item-${member.username}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-[0.84375rem] font-semibold text-[var(--text-primary)]">
+                            {member.namaTampil}
+                          </p>
+                          {isSelf && (
+                            <span className="shrink-0 rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--accent)]">
+                              Kamu
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-[0.75rem] text-[var(--text-muted)]">
+                          @{member.username}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditUserModal(member)}
+                          data-testid={`edit-user-${member.username}`}
+                          aria-label={`Ubah ${member.namaTampil}`}
+                          className="kumi-pressable min-h-[36px] cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-[0.75rem] font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)]"
+                        >
+                          Ubah
+                        </button>
+                        {canDeleteMember && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteUserError('');
+                              setConfirmDeleteMember(member);
+                            }}
+                            data-testid={`delete-user-${member.username}`}
+                            aria-label={`Hapus ${member.namaTampil}`}
+                            className="kumi-pressable min-h-[36px] cursor-pointer rounded-full border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3 py-1 text-[0.75rem] font-semibold text-[var(--danger)] transition hover:opacity-90"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -764,12 +870,17 @@ export function SettingsPage() {
         </form>
       </ModalSheet>
 
-      {/* Admin Add User Modal */}
+      {/* Admin Add / Edit User Modal */}
       {canManageUsers && (
         <ModalSheet
           open={addUserModalOpen}
-          onClose={() => setAddUserModalOpen(false)}
-          title="Tambahkan User"
+          onClose={() => {
+            if (!addUserBusy) {
+              setAddUserModalOpen(false);
+              setEditingMember(null);
+            }
+          }}
+          title={editingMember ? 'Ubah User' : 'Tambahkan User'}
           maxWidthClass="max-w-md"
         >
           <form onSubmit={handleAddUserSubmit} className="space-y-4">
@@ -792,17 +903,23 @@ export function SettingsPage() {
                 type="text"
                 autoCapitalize="none"
                 autoComplete="off"
+                disabled={isSingleConfiguredSelfAdmin}
                 value={newUserUsername}
                 onChange={(e) => setNewUserUsername(e.target.value)}
                 placeholder="Contoh: budi (huruf kecil, 3-24 karakter)"
                 data-testid="add-user-username-input"
-                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
+                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-60"
               />
+              {isSingleConfiguredSelfAdmin && (
+                <p className="mt-1.5 text-[0.75rem] text-[var(--text-muted)]">
+                  Username satu-satunya admin pada VITE_ADMIN_USERNAMES tidak dapat diubah.
+                </p>
+              )}
             </div>
 
             <div>
               <label htmlFor="add-user-display-name" className="block text-[0.8125rem] font-semibold">
-                Nama tampil (opsional)
+                {editingMember ? 'Nama tampil' : 'Nama tampil (opsional)'}
               </label>
               <input
                 id="add-user-display-name"
@@ -810,7 +927,11 @@ export function SettingsPage() {
                 maxLength={60}
                 value={newUserDisplayName}
                 onChange={(e) => setNewUserDisplayName(e.target.value)}
-                placeholder="Kosongkan untuk otomatis dari username"
+                placeholder={
+                  editingMember
+                    ? 'Masukkan nama tampil (2-60 karakter)'
+                    : 'Kosongkan untuk otomatis dari username'
+                }
                 data-testid="add-user-name-input"
                 className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
               />
@@ -818,7 +939,7 @@ export function SettingsPage() {
 
             <div>
               <label htmlFor="add-user-password" className="block text-[0.8125rem] font-semibold">
-                Password (minimal 10 karakter)
+                {editingMember ? 'Password baru (opsional)' : 'Password (minimal 10 karakter)'}
               </label>
               <div className="relative mt-1.5">
                 <input
@@ -827,7 +948,9 @@ export function SettingsPage() {
                   autoComplete="new-password"
                   value={newUserPassword}
                   onChange={(e) => setNewUserPassword(e.target.value)}
-                  placeholder="Minimal 10 karakter"
+                  placeholder={
+                    editingMember ? 'Kosongkan jika password tidak diubah' : 'Minimal 10 karakter'
+                  }
                   data-testid="add-user-password-input"
                   className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] py-2 pr-12 pl-3.5 text-[0.84375rem] text-[var(--text-primary)]"
                 />
@@ -844,7 +967,7 @@ export function SettingsPage() {
 
             <div>
               <label htmlFor="add-user-confirm-password" className="block text-[0.8125rem] font-semibold">
-                Ulangi password
+                {editingMember ? 'Ulangi password baru (jika diganti)' : 'Ulangi password'}
               </label>
               <input
                 id="add-user-confirm-password"
@@ -852,7 +975,9 @@ export function SettingsPage() {
                 autoComplete="new-password"
                 value={newUserConfirmPassword}
                 onChange={(e) => setNewUserConfirmPassword(e.target.value)}
-                placeholder="Ketik ulang password"
+                placeholder={
+                  editingMember ? 'Ketik ulang jika mengganti password' : 'Ketik ulang password'
+                }
                 data-testid="add-user-confirm-password-input"
                 className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3.5 py-2 text-[0.84375rem] text-[var(--text-primary)]"
               />
@@ -861,8 +986,12 @@ export function SettingsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setAddUserModalOpen(false)}
-                className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer"
+                disabled={addUserBusy}
+                onClick={() => {
+                  setAddUserModalOpen(false);
+                  setEditingMember(null);
+                }}
+                className="kumi-pressable min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold cursor-pointer disabled:opacity-60"
               >
                 Batal
               </button>
@@ -872,10 +1001,72 @@ export function SettingsPage() {
                 data-testid="add-user-submit-btn"
                 className="kumi-pressable min-h-[44px] rounded-full bg-[var(--cta-bg)] px-6 py-2 text-[0.84375rem] font-semibold text-[var(--cta-fg)] cursor-pointer disabled:opacity-60"
               >
-                {addUserBusy ? 'Menambahkan...' : 'Tambahkan User'}
+                {addUserBusy
+                  ? 'Menyimpan...'
+                  : editingMember
+                    ? 'Simpan Perubahan'
+                    : 'Tambahkan User'}
               </button>
             </div>
           </form>
+        </ModalSheet>
+      )}
+
+      {/* Admin Delete User Confirmation Modal */}
+      {canManageUsers && (
+        <ModalSheet
+          open={Boolean(confirmDeleteMember)}
+          onClose={() => {
+            if (!deleteUserBusy) {
+              setConfirmDeleteMember(null);
+              setDeleteUserError('');
+            }
+          }}
+          title="Hapus User"
+          maxWidthClass="max-w-md"
+        >
+          <div className="space-y-4">
+            {deleteUserError && (
+              <div
+                role="alert"
+                data-testid="delete-user-error"
+                className="rounded-[12px] border border-[var(--danger)] bg-[var(--danger-bg)] px-4 py-2.5 text-[0.8125rem] font-semibold text-[var(--danger)]"
+              >
+                {deleteUserError}
+              </div>
+            )}
+            <p className="text-[0.875rem] leading-relaxed text-[var(--text-secondary)]">
+              Yakin ingin menghapus akun{' '}
+              <span className="font-semibold text-[var(--text-primary)]">
+                {confirmDeleteMember?.namaTampil}
+              </span>{' '}
+              (<span className="font-mono text-[0.8125rem]">@{confirmDeleteMember?.username}</span>)?
+              Riwayat tugas bersama tetap aman, sedangkan profil dan akses masuk akun ini akan
+              dihapus permanen.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deleteUserBusy}
+                onClick={() => {
+                  setConfirmDeleteMember(null);
+                  setDeleteUserError('');
+                }}
+                className="kumi-pressable min-h-[44px] cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-2 text-[0.84375rem] font-semibold disabled:opacity-60"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleteUserBusy}
+                onClick={() => void handleConfirmDeleteUser()}
+                data-testid="confirm-delete-user-btn"
+                className="kumi-pressable min-h-[44px] cursor-pointer rounded-full bg-[var(--danger)] px-6 py-2 text-[0.84375rem] font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+              >
+                {deleteUserBusy ? 'Menghapus...' : 'Hapus User'}
+              </button>
+            </div>
+          </div>
         </ModalSheet>
       )}
     </div>
