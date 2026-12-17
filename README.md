@@ -9,34 +9,44 @@
 <p><strong>A shared university task and weekly class schedule web app (PWA) with per-account task completion.</strong></p>
 
 <p>
+  <a href="https://github.com/Aydrz/kumi-public/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-18181B?style=flat-square&logo=github&logoColor=FFFFFF" alt="Release v1.0.0" /></a>
   <img src="https://img.shields.io/badge/React-19-18181B?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5.7-18181B?style=flat-square&logo=typescript&logoColor=3178C6" alt="TypeScript 5.7" />
   <img src="https://img.shields.io/badge/Vite-6-18181B?style=flat-square&logo=vite&logoColor=646CFF" alt="Vite 6" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-18181B?style=flat-square&logo=tailwindcss&logoColor=06B6D4" alt="Tailwind CSS 4" />
   <img src="https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-18181B?style=flat-square&logo=supabase&logoColor=3ECF8E" alt="Supabase" />
   <img src="https://img.shields.io/badge/PWA-Web_Push-C2410C?style=flat-square" alt="PWA Web Push" />
-  <img src="https://img.shields.io/badge/License-MIT-15803D?style=flat-square" alt="MIT License" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-15803D?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <p>
   <a href="https://github.com/Aydrz/kumi-public/releases/latest">
-    <img src="https://img.shields.io/badge/Download-KuMi%20v1.0.0%20PWA%20ZIP-0f172a?style=for-the-badge" alt="Download KuMi v1.0.0 PWA ZIP" />
+    <img src="https://img.shields.io/badge/Download-KuMi_v1.0.0_PWA_ZIP-0F172A?style=for-the-badge&logo=github&logoColor=FFFFFF" alt="Download KuMi v1.0.0 PWA ZIP" />
   </a>
   &nbsp;
-  <a href="docs/media/kumi-public-promo.mp4">
-    <img src="https://img.shields.io/badge/Watch-Promo%20Video%20(25s)-1e6bf1?style=for-the-badge" alt="Watch KuMi Promo Video" />
+  <a href="https://github.com/Aydrz/kumi-public/releases/download/v1.0.0/kumi-public-promo.mp4">
+    <img src="https://img.shields.io/badge/Watch-Promo_Video_(25s)-1E6BF1?style=for-the-badge" alt="Watch KuMi Promo Video" />
   </a>
+</p>
+
+<p>
+  <a href="#promo-video">Preview</a> &middot;
+  <a href="#operating-modes">Modes</a> &middot;
+  <a href="#core-features">Features</a> &middot;
+  <a href="#tech-stack">Stack</a> &middot;
+  <a href="#local-quick-start-local-demo-mode">Quick Start</a> &middot;
+  <a href="#self-hosted-production-setup-supabase">Supabase Setup</a> &middot;
+  <a href="#testing-and-build">Tests</a>
 </p>
 
 </div>
 
----
+**KuMi (Kuliah Kami)** is a responsive web app and Progressive Web App (PWA) for tracking shared university assignments, weekly class schedules, academic calendars, and semester archives in one workspace. The in-app interface is written in Bahasa Indonesia.
 
-**KuMi (Kuliah Kami)** is a responsive web app and Progressive Web App (PWA) for tracking shared university assignments, weekly class schedules, academic calendars, and semester archives in a single workspace. The in-app interface is written in Bahasa Indonesia.
+Semesters, courses, class schedules, and assignments are shared across all members in the same workspace, while **task completion is tracked per account**. When one member checks off an assignment, other members still see it as unfinished until they mark it done themselves.
 
-Semesters, courses, class schedules, and assignments are shared across all members in the same workspace, while **task completion is tracked independently per account**. When one member checks off an assignment, other members still see it as unfinished until they mark it done themselves.
-
-This public release contains no private database credentials, campus data, preconfigured accounts, or default passwords. You can try it immediately in the browser using your own local accounts or connect it to your own Supabase project.
+> [!NOTE]
+> This public edition contains no private database credentials, campus data, preconfigured accounts, or default passwords. Try it in the browser using local accounts or connect your own Supabase project.
 
 ---
 
